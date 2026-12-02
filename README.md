@@ -289,10 +289,11 @@ In these conditions, the workflow stops with an error and does not open a pull r
 #### Review an update pull request
 
 The workflow opens the pull request with the default `GITHUB_TOKEN`.
-For this reason, the workflow runs of the pull request, such as the site preview, wait for approval.
+For this reason, GitHub does not start `pull_request` workflows, such as the site preview, for this pull request.
 
 1. Make sure that the pull request changes only files in the `_extensions/posit-dev/posit-docs/` directory of each project directory.
-2. Approve the pending workflow runs on the pull request.
+2. Close the pull request, then reopen it. When you reopen the pull request, GitHub starts the pull request workflows that run on the `reopened` activity type, such as the site preview.
+   The `pull_request` event includes `reopened` by default.
 3. Make sure that the site preview shows no errors.
 4. Merge the pull request.
 

@@ -40,6 +40,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Validate quarto-version before the setup action uses it. The setup
+      # action puts the version directly into a shell script, so a bad value
+      # can run as a command.
+      - name: Validate inputs
+        env:
+          QUARTO_VERSION: ${{ inputs.quarto-version }}
+        run: |
+          if [[ ! "$QUARTO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::quarto-version must be a version number such as 1.10.18, not '$QUARTO_VERSION'."
+            exit 1
+          fi
+
       - name: Set up Quarto
         uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
@@ -68,11 +80,6 @@ jobs:
           lowest() {
             printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1
           }
-
-          if [[ ! "$QUARTO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::quarto-version must be a version number such as 1.10.18, not '$QUARTO_VERSION'."
-            exit 1
-          fi
 
           # Read the installed theme version in each project directory.
           dirs=()
@@ -185,10 +192,12 @@ jobs:
             echo "PATHS_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      # The pull request is opened with the default GITHUB_TOKEN, so its
-      # workflow runs wait for approval. To start the preview, check that the
-      # diff changes only _extensions/posit-dev/posit-docs/, then approve the
-      # pending workflow runs on the pull request.
+      # The pull request is opened with the default GITHUB_TOKEN, so GitHub
+      # does not start pull_request workflows, such as the preview, for it.
+      # To start the preview, check that the diff changes only
+      # _extensions/posit-dev/posit-docs/, then close and reopen the pull
+      # request. The preview workflow must run on the reopened event, which
+      # pull_request includes by default.
       - name: Create pull request
         if: steps.update.outputs.has_changes == 'true'
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
