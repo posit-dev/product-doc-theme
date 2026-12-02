@@ -1,3 +1,7 @@
+# Unreleased
+
+* Adds a reusable workflow that updates the theme in a site to the latest release in its major version and opens a pull request.
+
 # v8.2.1
 
 * Makes the page action buttons legible on hover in dark mode #207
