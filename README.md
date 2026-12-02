@@ -40,8 +40,10 @@ website:
         - text: Posit Support
           href: https://support.posit.co/hc/en-us/requests/new
 ```
-Once merged, you should manually disable these entries by commenting them out in the `_extension.yml`.
-This should be avoided, if possible.
+Quarto adds the entries in your `_quarto.yml` to the navbar entries of the theme.
+To hide a theme entry, use a site stylesheet.
+Do not edit the `_extension.yml` file of the theme.
+For more information, see [Do not edit the theme files in a site](#do-not-edit-the-theme-files-in-a-site).
 
 ##### Product logos
 
@@ -207,6 +209,101 @@ Do not copy `_page-actions.html` from the extension into your project.
 The styles in a copy load after the styles of the extension.
 As a result, the copy can override later style fixes to the extension, for example accessibility fixes.
 
+### Automatic theme updates
+
+This repository has a reusable GitHub Actions workflow that keeps the theme in a site up to date.
+The workflow does these steps:
+
+1. It finds the latest theme release in the major version that the site uses.
+2. It runs `quarto add` in each project directory that has an older copy of the theme.
+3. If it updated a copy, it opens one pull request with the release notes for the update.
+
+The workflow does not change the major version.
+To move a site to a different major version, run `quarto add posit-dev/product-doc-theme@vX.Y.Z` in each project directory.
+Update all copies of the theme together, because the workflow stops if the copies have different major versions.
+
+#### Add the workflow to a site
+
+In the repository of the site, add a `.github/workflows/update-theme.yml` file with this content:
+
+```yaml
+name: Update theme
+
+on:
+  schedule:
+    # Scheduled runs act as the user who last changed this cron line. That
+    # user is the commit author and gets failure notifications.
+    - cron: '0 10 * * MON'  # 10:00 UTC every Monday
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-theme:
+    uses: posit-dev/product-doc-theme/.github/workflows/update-theme.yml@v8.2.2
+    with:
+      quarto-version: 1.10.18
+```
+
+The workflow accepts these inputs:
+
+| Input | Required | Description |
+|-------|----------|-------------|
+| `quarto-version` | Yes | The Quarto version that the site renders with, for example `1.10.18`. Use the same version as the publish workflow of the site. |
+| `project-dirs` | No | The Quarto project directories that have a copy of the theme, relative to the repository root. Separate the directories with spaces or new lines. The default is `.`. |
+
+If a repository has more than one copy of the theme, list each project directory in the `with` section of the job:
+
+```yaml
+    with:
+      quarto-version: 1.10.18
+      project-dirs: |
+        docs/desktop
+        docs/server
+```
+
+The `uses` line refers to a release tag of this repository.
+To get a later version of the workflow, change the tag.
+
+If the workflow cannot open the pull request, select the **Allow GitHub Actions to create and approve pull requests** check box in **Settings > Actions > General** of the repository.
+
+To start the workflow before the scheduled time:
+
+1. In the repository, open the **Actions** tab.
+2. Select the **Update theme** workflow.
+3. Select **Run workflow**.
+
+If a copy of the theme is older than the latest release in its major version, the workflow opens a pull request from the `automated/update-theme` branch.
+
+#### When the workflow stops
+
+In these conditions, the workflow stops with an error and does not open a pull request:
+
+- The value of `quarto-version` is not in the `X.Y.Z` form, for example `1.10.18`.
+- The theme release needs a later Quarto version than `quarto-version`. Update the Quarto version of the site first.
+- The copies of the theme have different major versions. Update each copy to the same major version first.
+- A directory in `project-dirs` does not have a copy of the theme in `_extensions/posit-dev/posit-docs/`.
+
+#### Review an update pull request
+
+The workflow opens the pull request with the default `GITHUB_TOKEN`.
+For this reason, the workflow runs of the pull request, such as the site preview, wait for approval.
+
+1. Make sure that the pull request changes only files in the `_extensions/posit-dev/posit-docs/` directory of each project directory.
+2. Approve the pending workflow runs on the pull request.
+3. Make sure that the site preview shows no errors.
+4. Merge the pull request.
+
+#### Do not edit the theme files in a site
+
+Each update replaces the files in the `_extensions/posit-dev/posit-docs/` directory of each project directory.
+As a result, the update removes all edits to these files.
+
+- To change one site, put the change in the files of that site, such as `_quarto.yml` or a site stylesheet.
+- To change all sites, change the theme in this repository.
+
 ## Development
 
 The extension lives in `_extensions/posit-docs`.
@@ -239,8 +336,9 @@ To release a new version of this theme:
 
     1. Update [`_extensions/posit-docs/_extension.yml`](https://github.com/posit-dev/product-doc-theme/blob/main/_extensions/posit-docs/_extension.yml); the extension declares its version.
     2. Update [`changelog.md`](https://github.com/posit-dev/product-doc-theme/blob/main/changelog.md); make sure recent changes are announced.
+    3. Update the release tag in the caller workflow example under [Automatic theme updates](#automatic-theme-updates).
 
-    Commit and merge both changes to `main`.
+    Commit and merge these changes to `main`.
 
 2. Tag the target commit and push the tag.
 
