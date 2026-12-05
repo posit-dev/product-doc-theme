@@ -1,3 +1,7 @@
+# Unreleased
+
+* Darkens variable and property names in light-mode code blocks to meet WCAG AA contrast.
+
 # v8.2.1
 
 * Makes the page action buttons legible on hover in dark mode #207
