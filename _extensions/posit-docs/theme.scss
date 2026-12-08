@@ -276,6 +276,21 @@ td code.sourceCode {
   background-color: lighten($posit-light-gray-3, 55%) !important;
 }
 
+code.sourceCode {
+  // Quarto 1
+  span.va,
+  // Quarto 2
+  .hl-variable,
+  .hl-variable-parameter,
+  .hl-variable-other,
+  .hl-variable-mutable,
+  .hl-variable-member,
+  .hl-property,
+  .hl-property-builtin {
+    color: #953800;
+  }
+}
+
 /* Footnotes */
 a.footnote-back {
   font-weight: 900;
