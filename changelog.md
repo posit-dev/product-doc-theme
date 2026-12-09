@@ -1,4 +1,4 @@
-# Unreleased
+# v8.2.2
 
 * Darkens variable and property names in light-mode code blocks to meet WCAG AA contrast.
 
