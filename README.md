@@ -224,6 +224,11 @@ Update all copies of the theme together, because the workflow stops if the copie
 
 #### Add the workflow to a site
 
+Before you add the workflow, update the theme to version 8.0.0 or later in each project directory.
+To do this, run `quarto add posit-dev/product-doc-theme@vX.Y.Z` in each project directory.
+The workflow does not support theme versions before 8.0.0.
+In some of these releases, the version in `_extension.yml` is different from the release tag.
+
 In the repository of the site, add a `.github/workflows/update-theme.yml` file with this content:
 
 ```yaml
