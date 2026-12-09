@@ -226,8 +226,10 @@ Update all copies of the theme together, because the workflow stops if the copie
 
 Before you add the workflow, update the theme to version 8.0.0 or later in each project directory.
 To do this, run `quarto add posit-dev/product-doc-theme@vX.Y.Z` in each project directory.
-The workflow does not support theme versions before 8.0.0.
-In some of these releases, the version in `_extension.yml` is different from the release tag.
+Use the workflow only with theme version 8.0.0 or later.
+The workflow does not check that the theme version is 8.0.0 or later.
+In some releases before 8.0.0, the `version` value in `_extension.yml` is different from the release tag.
+The workflow reads this value, so it can skip an update without an error, or stop with an error.
 
 In the repository of the site, add a `.github/workflows/update-theme.yml` file with this content:
 
@@ -247,7 +249,7 @@ permissions:
 
 jobs:
   update-theme:
-    uses: posit-dev/product-doc-theme/.github/workflows/update-theme.yml@v8.2.2
+    uses: posit-dev/product-doc-theme/.github/workflows/update-theme.yml@v8.2.3
     with:
       quarto-version: 1.10.18
 ```
