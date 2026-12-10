@@ -87,7 +87,13 @@ project:
 
 #### Footer
 
-The extension does not define a footer. Use the following `website.page-footer` in your `_quarto.yml`:
+The extension does not define a footer.
+Add a `website.page-footer` to your `_quarto.yml`.
+Quarto 1 sites and Quarto 2 sites use different versions of the footer.
+
+##### Quarto 1 sites
+
+Use the following `website.page-footer` in your `_quarto.yml`:
 
 ```
 website:
@@ -112,7 +118,42 @@ website:
         href: "https://docs.posit.co"
 ```
 
-Make the following modifications:
+##### Quarto 2 sites
+
+Use the following `website.page-footer` in your `_quarto.yml`:
+
+```yaml
+website:
+  page-footer:
+    left:
+      - text: '![Posit](/images/posit-logos-2024_horiz-full-color.svg){.light-content .posit-footer-logo width="65px"}![Posit](/images/posit-logo-fullcolor-TM.svg){.dark-content .posit-footer-logo width="65px"}'
+        href: "https://posit.co"
+      - Copyright &copy; 2000-{{< env CURRENT_YEAR >}} Posit Software, PBC. All Rights Reserved.
+    center: |
+      Posit PRODUCT {{< env PRODUCT_VERSION >}}
+    right:
+      - text: '[![Cookie Preferences](/images/cookie.svg){.light-content style="width: 1em; height: 1em;"}![Cookie Preferences](/images/cookie-copy.svg){.dark-content style="width: 1em; height: 1em;"}](#){#open_preferences_center title="Update cookie preferences"}'
+        aria-label: 'Cookie Prefs'
+      - text: Support
+        aria-label: 'Link to Posit Support'
+        href: "https://support.posit.co/hc/en-us/requests/new"
+      - text: Posit Docs
+        aria-label: 'Link to Posit Docs'
+        href: "https://docs.posit.co"
+```
+
+This version uses Markdown images, not raw `<img>` tags.
+Quarto 2 copies Markdown images into the rendered site and updates their paths for each page.
+Quarto 2 does not copy images that only raw HTML refers to.
+A path that starts with `/` is relative to the project root.
+
+##### Modify the footer
+
+In both versions, the cookie preferences link has the ID `open_preferences_center`.
+The `_analytics.html` script of the theme finds the link with this ID.
+Do not change the ID.
+
+Make the following modifications to the footer for your Quarto version:
 
 - **Product name:** Replace the `PRODUCT` placeholder with the product name.
 
@@ -135,7 +176,7 @@ Make the following modifications:
     export CURRENT_YEAR=$(date "+%Y")
     ```
 
--   **Images:** Copy the four images from the extension into your project and update the `src` paths.
+-   **Images:** Copy the four images from the extension into your project and update the image paths.
 
     For example, you may have a top-level `images` directory:
 
