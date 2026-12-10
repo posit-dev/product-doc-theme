@@ -1,13 +1,13 @@
-# Reusable workflow that updates the posit-docs theme extension in a doc
-# repository to the latest release within its current major version, then
-# opens one pull request with the changelog entries.
+# Reusable workflow: updates the posit-docs theme in a doc repository to the
+# latest release in its major version, then opens one pull request.
 #
-# Doc repositories call this workflow from their own workflow file, pinned to
-# a release tag of this repository. See "Automatic theme updates" in the
-# README for the caller workflow.
+# Callers pin it to a release tag. See "Automatic theme updates" in the README.
+# It runs in the caller's context: checkout gets the caller repository, and
+# the caller's permissions apply.
 #
-# A called workflow runs in the context of the caller: actions/checkout checks
-# out the caller repository, and the caller's permissions apply.
+# Supports Quarto 1 (quarto) and Quarto 2 (q2). A project is Quarto 2 if its
+# _quarto.yml has quarto-required: "^2" (or ">=2"). All projects must use the
+# same Quarto.
 
 name: Update posit-docs theme
 
@@ -17,7 +17,8 @@ on:
       quarto-version:
         description: >-
           The Quarto version that the caller renders its site with, for
-          example 1.10.18. The workflow installs this version and stops if a
+          example 1.10.18 for Quarto 1 or 2.0.50 for Quarto 2 (q2). The
+          workflow installs this version. For Quarto 1, it also stops if a
           new theme release requires a newer Quarto.
         required: true
         type: string
@@ -29,6 +30,22 @@ on:
         required: false
         type: string
         default: "."
+      render-check:
+        description: >-
+          If true, render each updated project directory after the update,
+          and stop before the pull request if a render fails. The workflow
+          installs only Quarto, so use this only for sites that render
+          without R, Python, or other tools.
+        required: false
+        type: boolean
+        default: false
+      dry-run:
+        description: >-
+          If true, do all steps but do not open a pull request. The log shows
+          the files that the pull request would change.
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   update-theme:
@@ -37,31 +54,128 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # Keep the token out of .git/config, away from the install step.
+      # create-pull-request sets its own token.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # Validate quarto-version before the setup action uses it. The setup
-      # action puts the version directly into a shell script, so a bad value
-      # can run as a command.
+      # Validate quarto-version first: the setup action puts it into a shell
+      # script, so a bad value can run as a command.
+      #
+      # Then detect the Quarto from quarto-required in _quarto.yml. The
+      # version number does not tell (q2 used 0.x before 2.0.49).
       - name: Validate inputs
+        id: validate
         env:
           QUARTO_VERSION: ${{ inputs.quarto-version }}
+          PROJECT_DIRS: ${{ inputs.project-dirs }}
         run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in PROJECT_DIRS.
+
           if [[ ! "$QUARTO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::quarto-version must be a version number such as 1.10.18, not '$QUARTO_VERSION'."
             exit 1
           fi
 
+          q2_range='^(\^2|>=2)'
+          cli=""
+          first=""
+          for dir in $PROJECT_DIRS; do
+            dir="${dir%/}"
+            required=""
+            for cfg in "$dir/_quarto.yml" "$dir/_quarto.yaml"; do
+              if [[ -f "$cfg" ]]; then
+                required=$(sed -n 's/^quarto-required:[[:space:]]*//p' "$cfg" | head -n 1 | tr -d "\"' ")
+                break
+              fi
+            done
+            if [[ "$required" =~ $q2_range ]]; then
+              this="q2"
+            else
+              this="quarto"
+            fi
+            if [[ -n "$cli" && "$cli" != "$this" ]]; then
+              echo "::error::$dir uses $this, but $first uses $cli. All project directories must use the same Quarto."
+              exit 1
+            fi
+            cli="$this"
+            first="${first:-$dir}"
+          done
+
+          # quarto-version must match: Quarto 1 is 1.x, q2 is 0.x or 2.x.
+          major="${QUARTO_VERSION%%.*}"
+          if [[ "$cli" == "quarto" && "$major" != "1" ]]; then
+            echo "::error::quarto-version is $QUARTO_VERSION, which is not a Quarto 1 version, but $first does not declare Quarto 2. For a Quarto 2 site, add quarto-required: \"^2\" to _quarto.yml."
+            exit 1
+          fi
+          if [[ "$cli" == "q2" && "$major" == "1" ]]; then
+            echo "::error::$first declares Quarto 2 in quarto-required, but quarto-version is $QUARTO_VERSION, a Quarto 1 version. Set quarto-version to the q2 version that the site builds with."
+            exit 1
+          fi
+
+          echo "Quarto CLI: ${cli:-none}"
+          echo "cli=$cli" >> "$GITHUB_OUTPUT"
+
       - name: Set up Quarto
+        if: steps.validate.outputs.cli == 'quarto'
         uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
           version: ${{ inputs.quarto-version }}
 
-      - name: Update posit-docs theme
-        id: update
+      # quarto-actions/setup does not install q2. Download the release and
+      # check its SHA-256 and minisign signature.
+      - name: Set up Quarto 2
+        if: steps.validate.outputs.cli == 'q2'
         env:
           GH_TOKEN: ${{ github.token }}
-          QUARTO_VERSION: ${{ inputs.quarto-version }}
+          Q2_VERSION: ${{ inputs.quarto-version }}
+          # Release signing key from https://github.com/quarto-dev/q2#readme.
+          Q2_PUBKEY: RWR2A9ILpZX1kVF3Q6uk5TRus8FDM25H2F+KKKHEuqlxv+JJSLyPalvN
+        run: |
+          set -euo pipefail
+
+          case "$(uname -m)" in
+            x86_64) arch="amd64" ;;
+            aarch64 | arm64) arch="arm64" ;;
+            *) echo "::error::No q2 release for $(uname -m)."; exit 1 ;;
+          esac
+          archive="q2-${Q2_VERSION}-linux_${arch}.tar.gz"
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+
+          tmp=$(mktemp -d)
+          gh release download "v$Q2_VERSION" -R quarto-dev/q2 -D "$tmp" \
+            -p "$archive" -p "$archive.sha256" -p "$archive.minisig"
+          expected=$(awk '{print $1; exit}' "$tmp/$archive.sha256")
+          echo "$expected  $tmp/$archive" | sha256sum -c -
+          # The trusted comment is the archive name. Checking it rejects a
+          # renamed archive of another version.
+          verify=$(minisign -Vm "$tmp/$archive" -P "$Q2_PUBKEY")
+          echo "$verify"
+          if ! grep -Fxq "Trusted comment: $archive" <<< "$verify"; then
+            echo "::error::The signature of $archive is not for $archive."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$tmp/$archive" -C "$HOME/.local/bin" q2
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          env -u GH_TOKEN "$HOME/.local/bin/q2" --version
+
+      # Find the latest release and the copies to update. Only this step gets
+      # the token; the install step does not.
+      #
+      # Tags can move, so pin the release to its commit, require that commit
+      # on the default branch, and download its files. The install step
+      # compares the installed files with them.
+      - name: Find theme update
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
           PROJECT_DIRS: ${{ inputs.project-dirs }}
         run: |
           set -euo pipefail
@@ -70,8 +184,7 @@ jobs:
           THEME_REPO="posit-dev/product-doc-theme"
           EXT_SUBDIR="_extensions/posit-dev/posit-docs"
 
-          # Prints a top-level field of an _extension.yml file without quotes,
-          # spaces, or comparison operators.
+          # Top-level field of _extension.yml, without quotes, spaces, or >=.
           field() {
             sed -n "s/^$1:[[:space:]]*//p" "$2" | head -n 1 | tr -d "\"' >="
           }
@@ -81,7 +194,7 @@ jobs:
             printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1
           }
 
-          # Read the installed theme version in each project directory.
+          # Installed theme version in each project.
           dirs=()
           currents=()
           for dir in $PROJECT_DIRS; do
@@ -100,8 +213,7 @@ jobs:
             exit 1
           fi
 
-          # All copies must share one major version, so that one pull request
-          # has one target version and one set of release notes.
+          # One major version, so one pull request has one target version.
           major="${currents[0]%%.*}"
           for i in "${!dirs[@]}"; do
             if [[ "${currents[$i]%%.*}" != "$major" ]]; then
@@ -110,8 +222,7 @@ jobs:
             fi
           done
 
-          # Latest published (not draft, not pre-release) X.Y.Z tag in the
-          # same major version.
+          # Latest published X.Y.Z release in the same major version.
           latest=$(gh release list -R "$THEME_REPO" --limit 100 \
               --exclude-drafts --exclude-pre-releases \
               --json tagName --jq '.[].tagName' \
@@ -124,42 +235,20 @@ jobs:
             exit 1
           fi
 
+          # Copies that are older than the latest release.
+          update_dirs=()
           updated=()
-          paths=()
           from=""
           for i in "${!dirs[@]}"; do
             dir="${dirs[$i]}"
             current="${currents[$i]}"
-
-            # Skip copies that are current, or newer than the latest release.
             if [[ "$(lowest "$current" "$latest")" == "$latest" ]]; then
               echo "$dir: posit-docs theme is current at $current."
               continue
             fi
-
-            echo "$dir: updating posit-docs theme from $current to $latest."
-            (cd "$dir" && quarto add "$THEME_REPO@v$latest" --no-prompt)
-
-            ext="$dir/$EXT_SUBDIR/_extension.yml"
-            installed=$(field version "$ext")
-            if [[ "$installed" != "$latest" ]]; then
-              echo "::error::Expected theme $latest in $dir/$EXT_SUBDIR, found $installed."
-              exit 1
-            fi
-
-            # Stop if the new theme needs a newer Quarto than the caller uses.
-            required=$(field quarto-required "$ext")
-            if [[ -n "$required" && "$(lowest "$required" "$QUARTO_VERSION")" != "$required" ]]; then
-              echo "::error::Theme $latest requires Quarto >=$required, but quarto-version is $QUARTO_VERSION. Update the Quarto version first."
-              exit 1
-            fi
-
+            echo "$dir: posit-docs theme $current is older than $latest."
+            update_dirs+=("$dir")
             updated+=("- \`$dir\`: $current to $latest")
-            if [[ "$dir" == "." ]]; then
-              paths+=("$EXT_SUBDIR")
-            else
-              paths+=("$dir/$EXT_SUBDIR")
-            fi
             if [[ -z "$from" ]]; then
               from="$current"
             else
@@ -167,13 +256,34 @@ jobs:
             fi
           done
 
-          if [[ ${#updated[@]} -eq 0 ]]; then
+          if [[ ${#update_dirs[@]} -eq 0 ]]; then
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
+          # The commit of the release tag must be on the default branch.
+          sha=$(gh api "repos/$THEME_REPO/commits/v$latest" --jq .sha)
+          branch=$(gh api "repos/$THEME_REPO" --jq .default_branch)
+          status=$(gh api "repos/$THEME_REPO/compare/$branch...$sha" --jq .status)
+          if [[ "$status" != "behind" && "$status" != "identical" ]]; then
+            echo "::error::Tag v$latest of $THEME_REPO points to commit $sha, which is not on $branch (compare status: $status). Do not install it. Tell the maintainers of $THEME_REPO."
+            exit 1
+          fi
+          echo "Tag v$latest is commit $sha, on $branch."
+
+          # Theme files of that commit, for the install step to compare.
+          src_root="$RUNNER_TEMP/theme-src"
+          mkdir -p "$src_root"
+          gh api "repos/$THEME_REPO/tarball/$sha" > "$RUNNER_TEMP/theme-src.tar.gz"
+          tar -xzf "$RUNNER_TEMP/theme-src.tar.gz" -C "$src_root"
+          src=$(find "$src_root" -mindepth 3 -maxdepth 3 -type d -path "*/_extensions/posit-docs")
+          if [[ ! -f "$src/_extension.yml" ]]; then
+            echo "::error::No _extensions/posit-docs/_extension.yml in commit $sha of $THEME_REPO."
+            exit 1
+          fi
+
           # Changelog entries newer than the oldest updated copy.
-          changelog=$(gh api "repos/$THEME_REPO/contents/changelog.md?ref=v$latest" \
+          changelog=$(gh api "repos/$THEME_REPO/contents/changelog.md?ref=$sha" \
               -H "Accept: application/vnd.github.raw" \
             | awk -v stop="# v$from" '$0 == stop {exit} {print}')
 
@@ -181,38 +291,163 @@ jobs:
             echo "has_changes=true"
             echo "from=$from"
             echo "to=$latest"
+            echo "sha=$sha"
+            echo "src=$src"
             echo "changelog<<CHANGELOG_EOF"
             echo "$changelog"
             echo "CHANGELOG_EOF"
+            echo "update_dirs<<UPDATE_DIRS_EOF"
+            printf '%s\n' "${update_dirs[@]}"
+            echo "UPDATE_DIRS_EOF"
             echo "dirs<<DIRS_EOF"
             printf '%s\n' "${updated[@]}"
             echo "DIRS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # No token here.
+      - name: Update posit-docs theme
+        id: update
+        if: steps.plan.outputs.has_changes == 'true'
+        env:
+          QUARTO_VERSION: ${{ inputs.quarto-version }}
+          QUARTO_CLI: ${{ steps.validate.outputs.cli }}
+          UPDATE_DIRS: ${{ steps.plan.outputs.update_dirs }}
+          LATEST: ${{ steps.plan.outputs.to }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          THEME_SRC: ${{ steps.plan.outputs.src }}
+        run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in UPDATE_DIRS.
+
+          THEME_REPO="posit-dev/product-doc-theme"
+          EXT_SUBDIR="_extensions/posit-dev/posit-docs"
+
+          field() {
+            sed -n "s/^$1:[[:space:]]*//p" "$2" | head -n 1 | tr -d "\"' >="
+          }
+
+          lowest() {
+            printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1
+          }
+
+          paths=()
+          for dir in $UPDATE_DIRS; do
+            echo "$dir: updating posit-docs theme to $LATEST."
+            if [[ "$QUARTO_CLI" == "q2" ]]; then
+              # --trust: needed for a remote source with --no-prompt. q2
+              # refuses to replace files edited since the last q2 add.
+              if ! (cd "$dir" && q2 add "$THEME_REPO@v$LATEST" --no-prompt --trust); then
+                echo "::error::q2 add failed in $dir. See the output above for the cause. A common cause is theme files that were edited by hand: q2 add does not replace them. Remove the edits, then run the workflow again."
+                exit 1
+              fi
+            else
+              (cd "$dir" && quarto add "$THEME_REPO@v$LATEST" --no-prompt)
+            fi
+
+            ext="$dir/$EXT_SUBDIR/_extension.yml"
+            installed=$(field version "$ext")
+            if [[ "$installed" != "$LATEST" ]]; then
+              echo "::error::Expected theme $LATEST in $dir/$EXT_SUBDIR, found $installed."
+              exit 1
+            fi
+
+            # Installed files must match the checked commit. Skip
+            # .quarto-source.yml, the q2 install record.
+            if ! diff -r -x .quarto-source.yml "$THEME_SRC" "$dir/$EXT_SUBDIR"; then
+              echo "::error::The theme files in $dir/$EXT_SUBDIR are not the files of commit $SHA, the commit of tag v$LATEST when the workflow checked it. The tag possibly moved during the run. The workflow did not open a pull request. Tell the maintainers of $THEME_REPO."
+              exit 1
+            fi
+
+            # Stop if the theme needs a newer Quarto. Quarto 1 only: q2
+            # ignores quarto-required in _extension.yml (q2 2.0.49). Keep the
+            # theme's value a lower bound (">=1.8.25"); "^1.8" would exclude
+            # q2 if q2 starts to check it.
+            required=$(field quarto-required "$ext")
+            if [[ "$QUARTO_CLI" == "quarto" && -n "$required" && "$(lowest "$required" "$QUARTO_VERSION")" != "$required" ]]; then
+              echo "::error::Theme $LATEST requires Quarto >=$required, but quarto-version is $QUARTO_VERSION. Update the Quarto version first."
+              exit 1
+            fi
+
+            if [[ "$dir" == "." ]]; then
+              prefix=""
+            else
+              prefix="$dir/"
+            fi
+            paths+=("$prefix$EXT_SUBDIR")
+            # q2 add creates _extensions/.gitattributes if it is missing.
+            if [[ "$QUARTO_CLI" == "q2" && -f "${prefix}_extensions/.gitattributes" ]]; then
+              paths+=("${prefix}_extensions/.gitattributes")
+            fi
+          done
+
+          {
             echo "paths<<PATHS_EOF"
             printf '%s\n' "${paths[@]}"
             echo "PATHS_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      # The pull request is opened with the default GITHUB_TOKEN, so GitHub
-      # does not start pull_request workflows, such as the preview, for it.
-      # To start the preview, check that the diff changes only
-      # _extensions/posit-dev/posit-docs/, then close and reopen the pull
-      # request. The preview workflow must run on the reopened event, which
-      # pull_request includes by default.
+      # q2 does not check the theme's Quarto version. A render catches
+      # problems before the pull request.
+      - name: Render updated projects
+        if: inputs.render-check && steps.plan.outputs.has_changes == 'true'
+        env:
+          QUARTO_CLI: ${{ steps.validate.outputs.cli }}
+          UPDATE_DIRS: ${{ steps.plan.outputs.update_dirs }}
+        run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in UPDATE_DIRS.
+
+          for dir in $UPDATE_DIRS; do
+            echo "$dir: rendering with $QUARTO_CLI."
+            if ! (cd "$dir" && "$QUARTO_CLI" render); then
+              echo "::error::$QUARTO_CLI render failed in $dir with the updated theme. See the output above for the cause."
+              exit 1
+            fi
+          done
+
+      - name: Show dry-run result
+        if: inputs.dry-run && steps.plan.outputs.has_changes == 'true'
+        env:
+          PATHS: ${{ steps.update.outputs.paths }}
+          TO: ${{ steps.plan.outputs.to }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          DIRS: ${{ steps.plan.outputs.dirs }}
+        run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in PATHS.
+
+          echo "Dry run: the workflow does not open a pull request."
+          echo "Theme update to $TO (commit $SHA):"
+          echo "$DIRS"
+          echo
+          echo "Files that the pull request would change:"
+          # shellcheck disable=SC2086 # Split PATHS on new lines.
+          git status --porcelain --untracked-files=all -- $PATHS
+          echo
+          echo "All changes in the working tree, including files that the pull request does not include:"
+          git status --porcelain --untracked-files=all
+
+      # GITHUB_TOKEN pull requests do not start pull_request workflows. To
+      # start the preview, check the diff (only the theme folder, plus
+      # _extensions/.gitattributes for q2), then close and reopen the pull
+      # request. pull_request includes the reopened event by default.
       - name: Create pull request
-        if: steps.update.outputs.has_changes == 'true'
+        if: ${{ !inputs.dry-run && steps.plan.outputs.has_changes == 'true' }}
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           add-paths: ${{ steps.update.outputs.paths }}
-          commit-message: "Update posit-docs theme to ${{ steps.update.outputs.to }}"
+          commit-message: "Update posit-docs theme to ${{ steps.plan.outputs.to }}"
           branch: automated/update-theme
-          title: "Update posit-docs theme to ${{ steps.update.outputs.to }}"
+          title: "Update posit-docs theme to ${{ steps.plan.outputs.to }}"
           body: |
-            Updates the posit-docs theme extension to ${{ steps.update.outputs.to }}:
+            Updates the posit-docs theme extension to ${{ steps.plan.outputs.to }}:
 
-            ${{ steps.update.outputs.dirs }}
+            ${{ steps.plan.outputs.dirs }}
 
-            Release notes from [posit-dev/product-doc-theme](https://github.com/posit-dev/product-doc-theme/releases/tag/v${{ steps.update.outputs.to }}):
+            Source: tag `v${{ steps.plan.outputs.to }}` of posit-dev/product-doc-theme, commit posit-dev/product-doc-theme@${{ steps.plan.outputs.sha }}. The workflow checked that this commit is on the default branch, and that the installed files are the files of this commit.
 
-            ${{ steps.update.outputs.changelog }}
+            Release notes from [posit-dev/product-doc-theme](https://github.com/posit-dev/product-doc-theme/releases/tag/v${{ steps.plan.outputs.to }}):
+
+            ${{ steps.plan.outputs.changelog }}
 
             Do not edit files in `_extensions/posit-dev/posit-docs/` by hand. The next update overwrites them. Make theme changes in product-doc-theme, or override them in this repo's own files, such as `_quarto.yml` or a site stylesheet.
