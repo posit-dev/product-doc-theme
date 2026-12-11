@@ -27,7 +27,7 @@ Please review the following and make manual updates to your project, as required
 
 **For existing sites**
 
-If you have `website.navbar.right` entries in your `_quarto.yml`, you may have to merge the following with the existing entries in your `_quarto.yml`.
+The theme adds this Help menu to the right side of the navbar:
 
 ```yaml
 website:
@@ -40,8 +40,10 @@ website:
         - text: Posit Support
           href: https://support.posit.co/hc/en-us/requests/new
 ```
-Quarto adds the entries in your `_quarto.yml` to the navbar entries of the theme.
-To hide a theme entry, use a site stylesheet.
+
+If your `_quarto.yml` also has a Help menu, the navbar can show two Help menus, so remove your site Help menu.
+Use `website.navbar.right` of your `_quarto.yml` to adjust your navbar and add entries that are specific to your site.
+
 Do not edit the `_extension.yml` file of the theme.
 For more information, see [Do not edit the theme files in a site](#do-not-edit-the-theme-files-in-a-site).
 
