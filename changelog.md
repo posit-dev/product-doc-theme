@@ -1,3 +1,7 @@
+# Unreleased
+
+* Adds a reusable workflow that updates the theme in a Quarto 1 or Quarto 2 site to the latest release in its major version and opens a pull request
+
 # v8.2.2
 
 * Darkens variable and property names in light-mode code blocks to meet WCAG AA contrast.
