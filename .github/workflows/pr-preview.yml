@@ -1,5 +1,7 @@
-# Renders the example site for each pull request and publishes it to
+# Renders the example sites for each pull request and publishes them to
 # https://posit-dev.github.io/product-doc-theme/pr-preview/pr-<number>/
+# - The Quarto 1 site (example) is at the top of the preview.
+# - The Quarto 2 site (example-q2) is in the q2/ folder of the preview.
 
 name: PR Preview
 
@@ -37,9 +39,39 @@ jobs:
           quarto render --site-url \
             "https://posit-dev.github.io/product-doc-theme/pr-preview/pr-${{ github.event.pull_request.number }}/"
 
+      - name: Set up Quarto 2
+        if: github.event.action != 'closed'
+        uses: ./.github/actions/setup-q2
+
+      # Put the q2 site in the q2/ folder of the Quarto 1 site, so that one
+      # deploy publishes both sites and one removal deletes both.
+      - name: Render Quarto 2 site
+        if: github.event.action != 'closed'
+        run: |
+          .github/scripts/q2-render.sh example-q2 --site-url \
+            "https://posit-dev.github.io/product-doc-theme/pr-preview/pr-${{ github.event.pull_request.number }}/q2/"
+          mv example-q2/_site example/_site/q2
+
       - name: Deploy preview
+        id: preview
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: example/_site
           preview-branch: gh-pages
           umbrella-dir: pr-preview
+
+      # The comment of the preview action links only to the Quarto 1 site.
+      - name: Comment with the Quarto 2 preview link
+        if: github.event.action != 'closed' && steps.preview.outputs.deployment-action == 'deploy'
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          header: pr-preview-q2
+          message: |
+            Quarto 2 (q2) preview: ${{ steps.preview.outputs.preview-url }}q2/
+
+      - name: Remove the Quarto 2 preview comment
+        if: github.event.action == 'closed'
+        uses: marocchino/sticky-pull-request-comment@67d0dec7b07ed060a405f9b2a64b8ab319fdd7db # v2.9.2
+        with:
+          header: pr-preview-q2
+          delete: true

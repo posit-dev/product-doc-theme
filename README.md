@@ -204,6 +204,19 @@ format:
       - _version-toast.html
 ```
 
+If your site uses Quarto 2, use `include-after-body` instead:
+
+```yaml
+format:
+  html:
+    include-after-body:
+      - _version-toast.html
+```
+
+Quarto 2 puts `include-in-header` content in `<head>`.
+The toast has visible content, so it must be in the page body.
+`include-after-body` puts the toast at the end of the page body.
+
 ### Page actions
 
 The extension adds a page actions bar below the title of each page.
@@ -260,11 +273,42 @@ cd example
 quarto preview
 ```
 
+### Quarto 2 sample site
+
+The `example-q2` directory holds the same sample site for Quarto 2 (q2).
+Most of its files are symlinks to the `example` files or to the extension.
+Only two files are different:
+
+- `_quarto.yml` sets `quarto-required: "^2"`.
+  It uses the Markdown-image footer format from [Quarto 2 sites](#quarto-2-sites), and it adds the [version toast](#version-toast) with `include-after-body`.
+- `index.qmd` uses ```` ```mermaid ```` code blocks, because q2 does not run `{mermaid}` cells.
+
+If you change a page in `example` other than `index.qmd`, the change also applies to `example-q2`.
+Make sure that the page renders in both Quarto 1 and q2.
+If you change `example/_quarto.yml` or `example/index.qmd`, make the same change in the `example-q2` copy.
+
+To preview your changes with q2:
+
+```bash
+cd example-q2
+q2 preview --static
+```
+
+Use the `--static` option.
+Without this option, `q2 preview` uses a different renderer.
+As a result, the preview can be different from the output of `q2 render`.
+
+The Render workflow renders both sample sites on each push.
+
 ### Pull request previews
 
-Every pull request renders the sample site and publishes it to this repository's GitHub Pages site under `/pr-preview/pr-<number>/`.
-A bot comment on the pull request links to it.
-The preview is removed when the pull request closes.
+Every pull request renders both sample sites and publishes them to this repository's GitHub Pages site:
+
+- The Quarto 1 site (`example`) is at `/pr-preview/pr-<number>/`.
+- The Quarto 2 site (`example-q2`) is at `/pr-preview/pr-<number>/q2/`.
+
+While the pull request is open, two bot comments link to the previews, one comment for each site.
+When the pull request closes, the workflow removes both previews.
 
 Pages serves the `gh-pages` branch, which the [pr-preview action](https://github.com/rossjrw/pr-preview-action) writes to.
 
