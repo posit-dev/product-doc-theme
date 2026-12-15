@@ -1,5 +1,6 @@
 # Unreleased
 
+* Adds a default social card image (`website.image`). Sites that set `open-graph` or `twitter-card` use it on pages that have no image of their own. A site-level `website.image` replaces it. #220
 * Adds a reusable workflow that updates the theme in a Quarto 1 or Quarto 2 site to the latest release in its major version and opens a pull request
 * Changes the **Preview feature** badge to Posit blue text with a 4px border radius, so that it meets WCAG AA contrast #211
 * Changes the lettered step circles (`ol.groovyAlpha`) to Posit blue, so that the white text meets WCAG AA contrast #211
