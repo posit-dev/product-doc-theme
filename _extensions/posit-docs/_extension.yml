@@ -8,6 +8,7 @@ contributes:
       type: website
     website:
       favicon: assets/images/favicon.svg
+      image: assets/images/social-card.png
       bread-crumbs: true
       navbar:
         pinned: true
