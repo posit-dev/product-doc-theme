@@ -375,9 +375,9 @@ It only pushes the update branch with `GITHUB_TOKEN`.
 Then a second job in the workflow of the site opens the pull request as the app.
 
 The GitHub App must be installed on the repository of the site.
-The app must have write permission for pull requests and for repository contents.
-The app needs write permission for contents to start the site preview again after an update.
-For more information, see the description of the job after the example.
+The app must have write permission for pull requests and read permission for repository contents.
+GitHub needs read permission for contents to open a pull request from the update branch.
+The app does not need write permission for contents.
 
 In the workflow file of the site, set `open-pr` to `false`, and add the `open-pr` job.
 In the example, replace `APP_CLIENT_ID` and `APP_PRIVATE_KEY` with the names of the secrets for the app:
@@ -402,7 +402,7 @@ jobs:
         with:
           client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
+          permission-contents: read
           permission-pull-requests: write
 
       - name: Open or update the pull request
@@ -424,14 +424,10 @@ jobs:
           elif [[ "$UPDATED" == "true" ]]; then
             gh api -X PATCH "repos/$repo/pulls/$pr" -f title="$TITLE" -f body="$BODY" \
               -f base="$BASE" --jq '"Updated \(.html_url)"'
-            # Make the commit again as the app, with the same files and the
-            # same parent, so that the site preview runs on the new commit.
-            tip=$(gh api "repos/$repo/git/ref/heads/$BRANCH" --jq .object.sha)
-            read -r tree parent < <(gh api "repos/$repo/git/commits/$tip" \
-              --jq '"\(.tree.sha) \(.parents[0].sha)"')
-            new=$(gh api "repos/$repo/git/commits" -f message="$TITLE" -f tree="$tree" \
-              -f "parents[]=$parent" --jq .sha)
-            gh api -X PATCH "repos/$repo/git/refs/heads/$BRANCH" -f sha="$new" -F force=true --silent
+            # Close and reopen the pull request as the app, so that the site
+            # preview runs on the new commit.
+            gh api -X PATCH "repos/$repo/pulls/$pr" -f state=closed --jq '"Closed #\(.number)"'
+            gh api -X PATCH "repos/$repo/pulls/$pr" -f state=open --jq '"Reopened #\(.number)"'
           else
             echo "Pull request #$pr already has this update."
           fi
@@ -448,17 +444,26 @@ For example, a new theme release, or a new commit on the branch that the workflo
 If the workflow pushes a new commit, and a pull request from the branch is already open, the job updates the pull request.
 The job sets the title, the body, and the base branch.
 The workflow pushes the branch with `GITHUB_TOKEN`, so the push does not start the site preview again.
-For this reason, the job makes the commit again as the app, with the same files and the same parent commit.
-Then the job replaces the commit on the branch with this new commit.
-This change starts the site preview with the new commit.
-The job does not close the pull request, so workflows that run when a pull request closes do not start.
-The next run of the workflow finds the same files and the same parent commit, so it does not push again.
+For this reason, the job closes the pull request, then reopens it as the app.
+The `reopened` activity type starts the site preview with the new commit.
+
+The `closed` activity type also starts the workflows that run when a pull request closes.
+For example, the preview workflow can remove the preview of the pull request.
+If the removal runs at the same time as the new preview, the removal can delete the new preview.
+To prevent this problem, put all preview runs for a pull request in one concurrency group.
+Then GitHub does not run the removal and the new preview at the same time.
+Add this setting at the top level of the preview workflow:
+
+```yaml
+concurrency: preview-${{ github.ref }}
+```
 
 Keep the title and the body in the `env` section, as in the example.
 If you put them directly in the `run` script, text in the release notes can run as a command.
 
 If the app is not installed on the repository, or does not have these permissions, the `open-pr` job fails.
 The update branch stays, so you can open the pull request manually.
+If the job closes the pull request but cannot reopen it, reopen the pull request manually.
 
 #### When the workflow stops
 
@@ -490,6 +495,7 @@ If `GITHUB_TOKEN` opens the pull request, GitHub does not start these workflows.
    For Quarto 2, the pull request can also add the `_extensions/.gitattributes` file. `q2 add` creates this file.
 2. If the site preview did not start, close the pull request, then reopen it. When you reopen the pull request, GitHub starts the pull request workflows that run on the `reopened` activity type, such as the site preview.
    The `pull_request` event includes `reopened` by default.
+   If the preview workflow removes the preview when a pull request closes, the removal can delete the new preview. To prevent this problem, see the concurrency setting in [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app).
 3. Make sure that the site preview shows no errors.
 4. Merge the pull request.
 
