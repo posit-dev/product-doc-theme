@@ -262,6 +262,7 @@ The workflow does these steps:
 3. It runs `quarto add` (Quarto 1) or `q2 add` (Quarto 2) in each project directory that has an older copy of the theme.
 4. It makes sure that the installed theme files are the same as the files of that commit.
 5. If it updated a copy, and `dry-run` is not `true`, it opens one pull request with the release notes for the update.
+   If `open-pr` is `false`, it only pushes the update branch, and a job in the workflow of the site opens the pull request.
 
 The workflow does not change the major version.
 To move a site to a different major version, run `quarto add posit-dev/product-doc-theme@vX.Y.Z` in each project directory.
@@ -310,8 +311,9 @@ The workflow accepts these inputs:
 |-------|----------|-------------|
 | `quarto-version` | Yes | The Quarto version that the site renders with, for example `1.10.18` for Quarto 1 or `2.0.50` for Quarto 2. Use the same version as the build of the site, for example its publish workflow or Dockerfile. |
 | `project-dirs` | No | The Quarto project directories that have a copy of the theme, relative to the repository root. Separate the directories with spaces or new lines. The default is `.`. |
-| `render-check` | No | If `true`, the workflow renders each updated project directory before it opens the pull request. If a render fails, the workflow stops. The workflow installs only Quarto, so use this input only for sites that render without R, Python, or other tools. The default is `false`. |
-| `dry-run` | No | If `true`, the workflow does all steps, but it does not open a pull request. The workflow log shows the files that the pull request would change. Use this input to test the workflow. The default is `false`. |
+| `render-check` | No | If `true`, the workflow renders each updated project directory before it opens the pull request or pushes the update branch. If a render fails, the workflow stops. The workflow installs only Quarto, so use this input only for sites that render without R, Python, or other tools. The default is `false`. |
+| `dry-run` | No | If `true`, the workflow does all steps, but it does not push a branch or open a pull request. The workflow log shows the files that the pull request would change. Use this input to test the workflow. The default is `false`. |
+| `open-pr` | No | If `true`, the workflow opens the pull request with the default `GITHUB_TOKEN`. If `false`, the workflow only pushes the update branch, and the site opens the pull request. See [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app). The default is `true`. |
 
 If a repository has more than one copy of the theme, list each project directory in the `with` section of the job:
 
@@ -326,7 +328,9 @@ If a repository has more than one copy of the theme, list each project directory
 The `uses` line refers to a release tag of this repository.
 To get a later version of the workflow, change the tag.
 
-If the workflow cannot open the pull request, select the **Allow GitHub Actions to create and approve pull requests** check box in **Settings > Actions > General** of the repository.
+If `open-pr` is `true`, the repository must let GitHub Actions open pull requests.
+To do this, select the **Allow GitHub Actions to create and approve pull requests** check box in **Settings > Actions > General** of the repository.
+If an organization policy turns off this check box, see [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app).
 
 To start the workflow before the scheduled time:
 
@@ -334,7 +338,127 @@ To start the workflow before the scheduled time:
 2. Select the **Update theme** workflow.
 3. Select **Run workflow**.
 
-If a copy of the theme is older than the latest release in its major version, the workflow opens a pull request from the `automated/update-theme` branch, unless `dry-run` is `true`.
+If a copy of the theme is older than the latest release in its major version, the workflow pushes the update to a branch (`automated/update-theme` when you run it on the default branch) and opens a pull request, unless `dry-run` is `true`.
+If `open-pr` is `false`, the workflow only pushes the branch, and a job in the workflow of the site opens the pull request.
+See [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app).
+
+If you start the workflow manually on a branch that is not the default branch, the workflow uses a different branch for the update.
+The name of this branch is `automated/update-theme-` followed by the name of your branch, with each `/` changed to `-`.
+The pull request for this update has your branch as its base.
+As a result, a manual run on a test branch does not change the pull request for the default branch.
+
+When the workflow updates the update branch, it replaces all commits on the branch.
+If you push a change to this branch, the next update removes it.
+
+The workflow has two jobs:
+
+- The `update-theme` job runs `quarto add` or `q2 add`, and it runs `quarto render` or `q2 render` if `render-check` is `true`.
+  This job runs code that does not come from the workflow, so it gets only read permission.
+- The `publish` job runs no code from outside the workflow.
+  It makes sure that the update changes only the theme files in the directories of `project-dirs`, and, for Quarto 2, the `_extensions/.gitattributes` file.
+  Then it pushes the update branch with the GitHub API, and it opens the pull request if `open-pr` is `true`.
+  This job gets the `contents: write` and `pull-requests: write` permissions.
+
+For this reason, the workflow of the site must give both permissions, as in the example, also when `open-pr` is `false`.
+GitHub signs the commits that the workflow makes with the GitHub API and `GITHUB_TOKEN`, so the push also works in repositories that require signed commits.
+
+#### Open the pull request with a GitHub App
+
+Use a GitHub App to open the pull request in these conditions:
+
+- An organization policy stops GitHub Actions from opening pull requests with `GITHUB_TOKEN`.
+- You want GitHub to start the site preview for the pull request. GitHub does not start `pull_request` workflows for a pull request that `GITHUB_TOKEN` opens.
+
+The private key of the app stays in the repository of the site.
+This workflow does not get the key.
+It only pushes the update branch with `GITHUB_TOKEN`.
+Then a second job in the workflow of the site opens the pull request as the app.
+
+The GitHub App must be installed on the repository of the site.
+The app must have write permission for pull requests and for repository contents.
+The app needs write permission for contents to start the site preview again after an update.
+For more information, see the description of the job after the example.
+
+In the workflow file of the site, set `open-pr` to `false`, and add the `open-pr` job.
+In the example, replace `APP_CLIENT_ID` and `APP_PRIVATE_KEY` with the names of the secrets for the app:
+
+```yaml
+jobs:
+  update-theme:
+    uses: posit-dev/product-doc-theme/.github/workflows/update-theme.yml@v8.2.3
+    with:
+      quarto-version: 1.10.18
+      open-pr: false
+
+  open-pr:
+    needs: update-theme
+    if: needs.update-theme.outputs.pr-branch != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ needs.update-theme.outputs.pr-branch }}
+          BASE: ${{ needs.update-theme.outputs.pr-base }}
+          UPDATED: ${{ needs.update-theme.outputs.branch-updated }}
+          TITLE: ${{ needs.update-theme.outputs.pr-title }}
+          BODY: ${{ needs.update-theme.outputs.pr-body }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          # Find only pull requests from this repository, not from forks.
+          pr=$(gh api "repos/$repo/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            gh api "repos/$repo/pulls" -f title="$TITLE" -f body="$BODY" \
+              -f head="$BRANCH" -f base="$BASE" --jq '"Opened \(.html_url)"'
+          elif [[ "$UPDATED" == "true" ]]; then
+            gh api -X PATCH "repos/$repo/pulls/$pr" -f title="$TITLE" -f body="$BODY" \
+              -f base="$BASE" --jq '"Updated \(.html_url)"'
+            # Make the commit again as the app, with the same files and the
+            # same parent, so that the site preview runs on the new commit.
+            tip=$(gh api "repos/$repo/git/ref/heads/$BRANCH" --jq .object.sha)
+            read -r tree parent < <(gh api "repos/$repo/git/commits/$tip" \
+              --jq '"\(.tree.sha) \(.parents[0].sha)"')
+            new=$(gh api "repos/$repo/git/commits" -f message="$TITLE" -f tree="$tree" \
+              -f "parents[]=$parent" --jq .sha)
+            gh api -X PATCH "repos/$repo/git/refs/heads/$BRANCH" -f sha="$new" -F force=true --silent
+          else
+            echo "Pull request #$pr already has this update."
+          fi
+```
+
+If the repository has an app ID secret and no client ID secret, use `app-id` in place of `client-id`.
+`actions/create-github-app-token` accepts `app-id`, but shows a deprecation warning.
+
+If the update branch already has the same update on the same base commit, the workflow does not push the branch.
+If a pull request from this branch is open, the job does not change it.
+The workflow pushes again only when the update or the base commit changes.
+For example, a new theme release, or a new commit on the branch that the workflow runs on.
+
+If the workflow pushes a new commit, and a pull request from the branch is already open, the job updates the pull request.
+The job sets the title, the body, and the base branch.
+The workflow pushes the branch with `GITHUB_TOKEN`, so the push does not start the site preview again.
+For this reason, the job makes the commit again as the app, with the same files and the same parent commit.
+Then the job replaces the commit on the branch with this new commit.
+This change starts the site preview with the new commit.
+The job does not close the pull request, so workflows that run when a pull request closes do not start.
+The next run of the workflow finds the same files and the same parent commit, so it does not push again.
+
+Keep the title and the body in the `env` section, as in the example.
+If you put them directly in the `run` script, text in the release notes can run as a command.
+
+If the app is not installed on the repository, or does not have these permissions, the `open-pr` job fails.
+The update branch stays, so you can open the pull request manually.
 
 #### When the workflow stops
 
@@ -350,15 +474,21 @@ In these conditions, the workflow stops with an error and does not open a pull r
 - The tag of the theme release points to a commit that is not on the `main` branch of this repository. Tell the maintainers of this repository.
 - The installed theme files are not the same as the files of the release commit. For example, someone moved the release tag while the workflow ran. Tell the maintainers of this repository.
 - `render-check` is `true`, and the render of an updated project directory fails. The workflow log shows the cause.
+- The workflow runs on a tag, not on a branch, and `dry-run` is not `true`.
+- The update commit changes a file that is not in the theme folder of a directory in `project-dirs`.
+- `open-pr` is `true`, and GitHub Actions cannot open pull requests in the repository. The update branch stays. See [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app).
 
 #### Review an update pull request
 
-The workflow opens the pull request with the default `GITHUB_TOKEN`.
-For this reason, GitHub does not start `pull_request` workflows, such as the site preview, for this pull request.
+If a GitHub App opens the pull request, GitHub starts the `pull_request` workflows, such as the site preview.
+As a result, the site preview starts before you do step 1.
+The preview build runs the code of the new theme, for example its Lua filters, with the secrets that the preview workflow gets.
+Do step 1 before you trust the preview.
+If `GITHUB_TOKEN` opens the pull request, GitHub does not start these workflows.
 
 1. Make sure that the pull request changes only files in the `_extensions/posit-dev/posit-docs/` directory of each project directory.
    For Quarto 2, the pull request can also add the `_extensions/.gitattributes` file. `q2 add` creates this file.
-2. Close the pull request, then reopen it. When you reopen the pull request, GitHub starts the pull request workflows that run on the `reopened` activity type, such as the site preview.
+2. If the site preview did not start, close the pull request, then reopen it. When you reopen the pull request, GitHub starts the pull request workflows that run on the `reopened` activity type, such as the site preview.
    The `pull_request` event includes `reopened` by default.
 3. Make sure that the site preview shows no errors.
 4. Merge the pull request.

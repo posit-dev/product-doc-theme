@@ -1,6 +1,6 @@
 # Unreleased
 
-* Adds a reusable workflow that updates the theme in a Quarto 1 or Quarto 2 site to the latest release in its major version and opens a pull request
+* Adds a reusable workflow that updates the theme in a Quarto 1 or Quarto 2 site to the latest release in its major version and opens a pull request. If `open-pr` is `false`, the workflow only pushes the update branch, so the site can open the pull request with its own GitHub App.
 
 # v8.2.2
 

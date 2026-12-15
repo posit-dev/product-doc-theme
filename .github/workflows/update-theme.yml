@@ -5,6 +5,16 @@
 # It runs in the caller's context: checkout gets the caller repository, and
 # the caller's permissions apply.
 #
+# Two jobs. The update-theme job runs code from outside this workflow (quarto
+# add, and quarto render if render-check is true), so its token is read only.
+# It gives the update commit to the publish job as a git bundle. The publish
+# job runs no outside code. It checks the commit, pushes the update branch
+# with the GitHub API, and opens the pull request if open-pr is true.
+#
+# If open-pr is false, the caller opens the pull request in its own job with
+# the outputs, for example with a GitHub App token. App credentials never come
+# to this workflow.
+#
 # Supports Quarto 1 (quarto) and Quarto 2 (q2). A project is Quarto 2 if its
 # _quarto.yml has quarto-required: "^2" (or ">=2"). All projects must use the
 # same Quarto.
@@ -46,16 +56,56 @@ on:
         required: false
         type: boolean
         default: false
+      open-pr:
+        description: >-
+          If true, open or update the pull request with GITHUB_TOKEN. If
+          false, only push the update branch. The caller then opens the pull
+          request with the outputs, for example with a GitHub App token.
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      pr-branch:
+        description: >-
+          The branch that has the update: automated/update-theme for the
+          default branch, or automated/update-theme-<branch> for another
+          branch. Empty if there is no update or if dry-run is true.
+        value: ${{ jobs.publish.outputs.pr-branch }}
+      pr-base:
+        description: >-
+          The base branch for the pull request: the branch that the workflow
+          ran on. Empty if pr-branch is empty.
+        value: ${{ jobs.publish.outputs.pr-base }}
+      branch-updated:
+        description: >-
+          "true" if this run pushed a new commit to pr-branch. "false" if the
+          branch already had the same update on the same base commit, so the
+          run did not push. Empty if pr-branch is empty.
+        value: ${{ jobs.publish.outputs.branch-updated }}
+      pr-title:
+        description: >-
+          The title for the pull request. Empty if there is no update or if
+          dry-run is true.
+        value: ${{ jobs.update-theme.outputs.pr-title }}
+      pr-body:
+        description: >-
+          The body for the pull request. Empty if there is no update or if
+          dry-run is true.
+        value: ${{ jobs.update-theme.outputs.pr-body }}
 
 jobs:
   update-theme:
     runs-on: ubuntu-latest
+    # Read only: this job runs code from outside this workflow.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      has-update: ${{ steps.bundle.outputs.has_update }}
+      artifact: ${{ steps.bundle.outputs.artifact }}
+      pr-title: ${{ steps.pr-text.outputs.title }}
+      pr-body: ${{ steps.pr-text.outputs.body }}
     steps:
       # Keep the token out of .git/config, away from the install step.
-      # create-pull-request sets its own token.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -287,21 +337,23 @@ jobs:
               -H "Accept: application/vnd.github.raw" \
             | awk -v stop="# v$from" '$0 == stop {exit} {print}')
 
+          # A random delimiter, so release notes cannot end the value early.
+          eof="EOF_$(openssl rand -hex 16)"
           {
             echo "has_changes=true"
             echo "from=$from"
             echo "to=$latest"
             echo "sha=$sha"
             echo "src=$src"
-            echo "changelog<<CHANGELOG_EOF"
+            echo "changelog<<$eof"
             echo "$changelog"
-            echo "CHANGELOG_EOF"
-            echo "update_dirs<<UPDATE_DIRS_EOF"
+            echo "$eof"
+            echo "update_dirs<<$eof"
             printf '%s\n' "${update_dirs[@]}"
-            echo "UPDATE_DIRS_EOF"
-            echo "dirs<<DIRS_EOF"
+            echo "$eof"
+            echo "dirs<<$eof"
             printf '%s\n' "${updated[@]}"
-            echo "DIRS_EOF"
+            echo "$eof"
           } >> "$GITHUB_OUTPUT"
 
       # No token here.
@@ -427,27 +479,288 @@ jobs:
           echo "All changes in the working tree, including files that the pull request does not include:"
           git status --porcelain --untracked-files=all
 
-      # GITHUB_TOKEN pull requests do not start pull_request workflows. To
-      # start the preview, check the diff (only the theme folder, plus
-      # _extensions/.gitattributes for q2), then close and reopen the pull
-      # request. pull_request includes the reopened event by default.
-      - name: Create pull request
+      - name: Write pull request text
+        id: pr-text
         if: ${{ !inputs.dry-run && steps.plan.outputs.has_changes == 'true' }}
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        env:
+          TO: ${{ steps.plan.outputs.to }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          DIRS: ${{ steps.plan.outputs.dirs }}
+          CHANGELOG: ${{ steps.plan.outputs.changelog }}
+        run: |
+          set -euo pipefail
+
+          # A random delimiter, so release notes cannot end the value early.
+          eof="EOF_$(openssl rand -hex 16)"
+          {
+            echo "title=Update posit-docs theme to $TO"
+            echo "body<<$eof"
+            echo "Updates the posit-docs theme extension to $TO:"
+            echo
+            echo "$DIRS"
+            echo
+            echo "Source: tag \`v$TO\` of posit-dev/product-doc-theme, commit posit-dev/product-doc-theme@$SHA. The workflow checked that this commit is on the default branch, and that the installed files are the files of this commit."
+            echo
+            echo "Release notes from [posit-dev/product-doc-theme](https://github.com/posit-dev/product-doc-theme/releases/tag/v$TO):"
+            echo
+            echo "$CHANGELOG"
+            echo
+            echo "Do not edit files in \`_extensions/posit-dev/posit-docs/\` by hand. The next update overwrites them. Make theme changes in product-doc-theme, or override them in this repo's own files, such as \`_quarto.yml\` or a site stylesheet."
+            echo "$eof"
+          } >> "$GITHUB_OUTPUT"
+
+      # Earlier steps ran code from outside this workflow (quarto add, and
+      # quarto render if render-check is true). That code can add git hooks,
+      # so git runs no hooks here. This job has no write token. The publish
+      # job checks which files the commit changes.
+      - name: Save update commit
+        id: bundle
+        if: ${{ !inputs.dry-run && steps.plan.outputs.has_changes == 'true' }}
+        env:
+          PATHS: ${{ steps.update.outputs.paths }}
+          TITLE: ${{ steps.pr-text.outputs.title }}
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: core.hooksPath
+          GIT_CONFIG_VALUE_0: /dev/null
+          GIT_CONFIG_KEY_1: core.fsmonitor
+          GIT_CONFIG_VALUE_1: "false"
+        run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in PATHS.
+
+          # shellcheck disable=SC2086 # Split PATHS on new lines.
+          git add -- $PATHS
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "$TITLE"
+          mkdir -p "$RUNNER_TEMP/theme-update"
+          git bundle create "$RUNNER_TEMP/theme-update/update.bundle" HEAD ^HEAD^
+          # A random name: artifact names must be unique in a run, and a
+          # caller can use this workflow in more than one job.
+          {
+            echo "has_update=true"
+            echo "artifact=posit-docs-theme-update-$(openssl rand -hex 8)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload update commit
+        if: steps.bundle.outputs.has_update == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          add-paths: ${{ steps.update.outputs.paths }}
-          commit-message: "Update posit-docs theme to ${{ steps.plan.outputs.to }}"
-          branch: automated/update-theme
-          title: "Update posit-docs theme to ${{ steps.plan.outputs.to }}"
-          body: |
-            Updates the posit-docs theme extension to ${{ steps.plan.outputs.to }}:
+          name: ${{ steps.bundle.outputs.artifact }}
+          path: ${{ runner.temp }}/theme-update/update.bundle
+          if-no-files-found: error
+          retention-days: 1
 
-            ${{ steps.plan.outputs.dirs }}
+  # Runs no code from outside this workflow, so it can have a write token.
+  publish:
+    needs: update-theme
+    if: needs.update-theme.outputs.has-update == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    # One run at a time in a repository, so two runs do not push the update
+    # branch at the same time.
+    concurrency:
+      group: posit-docs-theme-update-${{ github.repository }}
+      cancel-in-progress: false
+    outputs:
+      pr-branch: ${{ steps.push.outputs.branch }}
+      pr-base: ${{ steps.push.outputs.base }}
+      branch-updated: ${{ steps.push.outputs.updated }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-            Source: tag `v${{ steps.plan.outputs.to }}` of posit-dev/product-doc-theme, commit posit-dev/product-doc-theme@${{ steps.plan.outputs.sha }}. The workflow checked that this commit is on the default branch, and that the installed files are the files of this commit.
+      - name: Download update commit
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.update-theme.outputs.artifact }}
+          path: ${{ runner.temp }}/theme-update
 
-            Release notes from [posit-dev/product-doc-theme](https://github.com/posit-dev/product-doc-theme/releases/tag/v${{ steps.plan.outputs.to }}):
+      # The commit must be one commit on the commit of this run, and it must
+      # change only the theme folders of project-dirs.
+      - name: Check update commit
+        id: check
+        env:
+          PROJECT_DIRS: ${{ inputs.project-dirs }}
+        run: |
+          set -euo pipefail
+          set -f  # Do not expand globs in PROJECT_DIRS.
 
-            ${{ steps.plan.outputs.changelog }}
+          EXT_SUBDIR="_extensions/posit-dev/posit-docs"
 
-            Do not edit files in `_extensions/posit-dev/posit-docs/` by hand. The next update overwrites them. Make theme changes in product-doc-theme, or override them in this repo's own files, such as `_quarto.yml` or a site stylesheet.
+          git fetch --no-tags "$RUNNER_TEMP/theme-update/update.bundle" HEAD
+          commit=$(git rev-parse FETCH_HEAD)
+          base=$(git rev-parse HEAD)
+          if [[ "$(git rev-list --parents -n 1 "$commit")" != "$commit $base" ]]; then
+            echo "::error::The update commit $commit is not one commit on $base."
+            exit 1
+          fi
+
+          allowed=()
+          for dir in $PROJECT_DIRS; do
+            dir="${dir%/}"
+            if [[ "$dir" == "." ]]; then
+              prefix=""
+            else
+              prefix="$dir/"
+            fi
+            allowed+=("$prefix$EXT_SUBDIR/" "${prefix}_extensions/.gitattributes")
+          done
+
+          bad=0
+          while IFS= read -r -d '' path; do
+            ok=false
+            for a in "${allowed[@]}"; do
+              if [[ ( "$a" == */ && "$path" == "$a"* ) || "$path" == "$a" ]]; then
+                ok=true
+                break
+              fi
+            done
+            if [[ "$ok" != "true" ]]; then
+              echo "::error::The update commit changes $path, which is not in a theme folder of project-dirs."
+              bad=1
+            fi
+          done < <(git diff-tree -r --no-renames --name-only -z "$base" "$commit")
+          if [[ "$bad" -ne 0 ]]; then
+            exit 1
+          fi
+
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      # Push with the GitHub API, not git push. GitHub signs commits that the
+      # API makes with GITHUB_TOKEN, so the push also works where a rule
+      # requires signed commits.
+      #
+      # The branch is automated/update-theme for the default branch. For
+      # another branch, the name includes the branch, so a manual run from a
+      # branch does not change the pull request for the default branch.
+      - name: Push update branch
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.check.outputs.commit }}
+          TITLE: ${{ needs.update-theme.outputs.pr-title }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+
+          repo="$GITHUB_REPOSITORY"
+          if [[ "$REF_TYPE" != "branch" ]]; then
+            echo "::error::The workflow ran on $REF_TYPE $REF_NAME. Run it on a branch, or set dry-run to true."
+            exit 1
+          fi
+
+          base="$REF_NAME"
+          default=$(gh api "repos/$repo" --jq .default_branch)
+          if [[ "$base" == "$default" ]]; then
+            branch="automated/update-theme"
+          else
+            branch="automated/update-theme-${base//\//-}"
+          fi
+
+          base_sha=$(git rev-parse HEAD)
+          tree=$(git rev-parse "$COMMIT^{tree}")
+
+          # If the branch already has the same files on the same base commit,
+          # do not push. Then the pull request does not change each week
+          # until someone merges it.
+          updated=true
+          if tip=$(gh api "repos/$repo/git/ref/heads/$branch" --jq .object.sha 2>/dev/null); then
+            read -r tip_tree tip_parent < <(gh api "repos/$repo/git/commits/$tip" \
+              --jq '"\(.tree.sha) \(.parents[0].sha)"')
+            if [[ "$tip_tree" == "$tree" && "$tip_parent" == "$base_sha" ]]; then
+              updated=false
+            fi
+          else
+            tip=""
+          fi
+
+          if [[ "$updated" == "true" ]]; then
+            tmp=$(mktemp -d)
+            : > "$tmp/entries.jsonl"
+            while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+              read -r src_mode dst_mode _ dst_sha status <<< "${meta#:}"
+              if [[ "$status" == "D" ]]; then
+                jq -cn --arg p "$path" --arg m "$src_mode" \
+                  '{path: $p, mode: $m, type: "blob", sha: null}' >> "$tmp/entries.jsonl"
+                continue
+              fi
+              case "$dst_mode" in
+                100644 | 100755 | 120000) ;;
+                *) echo "::error::$path has git mode $dst_mode. The workflow pushes only files and symbolic links."; exit 1 ;;
+              esac
+              git cat-file blob "$dst_sha" | base64 -w0 > "$tmp/blob"
+              sha=$(jq -n --rawfile c "$tmp/blob" '{content: $c, encoding: "base64"}' \
+                | gh api "repos/$repo/git/blobs" --input - --jq .sha)
+              if [[ "$sha" != "$dst_sha" ]]; then
+                echo "::error::GitHub stored $path as blob $sha, not $dst_sha."
+                exit 1
+              fi
+              jq -cn --arg p "$path" --arg m "$dst_mode" --arg s "$sha" \
+                '{path: $p, mode: $m, type: "blob", sha: $s}' >> "$tmp/entries.jsonl"
+            done < <(git diff-tree -r --no-renames -z "$base_sha" "$COMMIT")
+
+            new_tree=$(jq -s --arg b "$(git rev-parse "$base_sha^{tree}")" '{base_tree: $b, tree: .}' "$tmp/entries.jsonl" \
+              | gh api "repos/$repo/git/trees" --input - --jq .sha)
+            if [[ "$new_tree" != "$tree" ]]; then
+              echo "::error::GitHub made tree $new_tree, not $tree, the tree of the update commit."
+              exit 1
+            fi
+
+            new=$(gh api "repos/$repo/git/commits" -f message="$TITLE" -f tree="$tree" \
+              -f "parents[]=$base_sha" --jq .sha)
+            # The workflow owns this branch, so it replaces the branch on each
+            # update.
+            if [[ -n "$tip" ]]; then
+              gh api -X PATCH "repos/$repo/git/refs/heads/$branch" -f sha="$new" -F force=true --silent
+            else
+              gh api "repos/$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$new" --silent
+            fi
+            echo "Pushed commit $new to $branch."
+          else
+            echo "$branch already has this update. The workflow did not push."
+          fi
+
+          {
+            echo "branch=$branch"
+            echo "base=$base"
+            echo "updated=$updated"
+          } >> "$GITHUB_OUTPUT"
+
+      # GITHUB_TOKEN pull requests do not start pull_request workflows, and
+      # this step does not close and reopen the pull request. To start the
+      # preview, the reviewer checks the diff (only the theme folder, plus
+      # _extensions/.gitattributes for q2), then closes and reopens the pull
+      # request. pull_request includes the reopened event by default.
+      - name: Open or update pull request
+        if: inputs.open-pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          BASE: ${{ steps.push.outputs.base }}
+          UPDATED: ${{ steps.push.outputs.updated }}
+          TITLE: ${{ needs.update-theme.outputs.pr-title }}
+          BODY: ${{ needs.update-theme.outputs.pr-body }}
+        run: |
+          set -euo pipefail
+
+          repo="$GITHUB_REPOSITORY"
+          # Find only pull requests from this repository, not from forks.
+          pr=$(gh api "repos/$repo/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&state=open" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            if ! gh api "repos/$repo/pulls" -f title="$TITLE" -f body="$BODY" \
+              -f head="$BRANCH" -f base="$BASE" --jq '"Opened \(.html_url)"'; then
+              echo "::error::Could not open the pull request. The $BRANCH branch has the update. If GitHub Actions cannot open pull requests in this repository, set open-pr to false, and open the pull request with a GitHub App. See \"Automatic theme updates\" in the README of posit-dev/product-doc-theme."
+              exit 1
+            fi
+          elif [[ "$UPDATED" == "true" ]]; then
+            gh api -X PATCH "repos/$repo/pulls/$pr" -f title="$TITLE" -f body="$BODY" \
+              -f base="$BASE" --jq '"Updated \(.html_url)"'
+          else
+            echo "Pull request #$pr already has this update."
+          fi
