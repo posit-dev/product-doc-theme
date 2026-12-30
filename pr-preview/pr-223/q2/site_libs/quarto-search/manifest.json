@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "quarto": "2.0.52",
+  "pagefind": "1.5.2",
+  "title": "Posit Product Documentation <small>Version {{< env PRODUCT_VERSION >}}</small>",
+  "languages": [
+    "en"
+  ],
+  "bundle": "pagefind/",
+  "pages": 6
+}
