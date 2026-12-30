@@ -4,6 +4,7 @@ page-layout: full
 toc: false
 body-classes: no-llms-txt
 ---
+```{=html}
 <style>
 
 .nav-tabs {
@@ -81,6 +82,7 @@ body-classes: no-llms-txt
   color: #7494b1;
 }
 </style>
+```
 
 ::: column-page-inset-right
 

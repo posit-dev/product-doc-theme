@@ -1,0 +1,54 @@
+# Installs Quarto 2 (q2) from its GitHub release.
+# quarto-actions/setup does not install q2. This action downloads the release
+# and checks its SHA-256 and minisign signature before it installs q2.
+
+name: Set up Quarto 2
+description: Install a verified q2 release and add it to PATH.
+
+inputs:
+  version:
+    description: The q2 version to install, for example 2.0.52.
+    required: false
+    default: 2.0.52
+
+runs:
+  using: composite
+  steps:
+    - name: Install q2
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        Q2_VERSION: ${{ inputs.version }}
+        # Release signing key from https://github.com/quarto-dev/q2#readme.
+        Q2_PUBKEY: RWR2A9ILpZX1kVF3Q6uk5TRus8FDM25H2F+KKKHEuqlxv+JJSLyPalvN
+      run: |
+        set -euo pipefail
+
+        case "$(uname -m)" in
+          x86_64) arch="amd64" ;;
+          aarch64 | arm64) arch="arm64" ;;
+          *) echo "::error::No q2 release for $(uname -m)."; exit 1 ;;
+        esac
+        archive="q2-${Q2_VERSION}-linux_${arch}.tar.gz"
+
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq minisign
+
+        tmp=$(mktemp -d)
+        gh release download "v$Q2_VERSION" -R quarto-dev/q2 -D "$tmp" \
+          -p "$archive" -p "$archive.sha256" -p "$archive.minisig"
+        expected=$(awk '{print $1; exit}' "$tmp/$archive.sha256")
+        echo "$expected  $tmp/$archive" | sha256sum -c -
+        # The trusted comment is the archive name. Checking it rejects a
+        # renamed archive of another version.
+        verify=$(minisign -Vm "$tmp/$archive" -P "$Q2_PUBKEY")
+        echo "$verify"
+        if ! grep -Fxq "Trusted comment: $archive" <<< "$verify"; then
+          echo "::error::The signature of $archive is not for $archive."
+          exit 1
+        fi
+
+        mkdir -p "$HOME/.local/bin"
+        tar -xzf "$tmp/$archive" -C "$HOME/.local/bin" q2
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        env -u GH_TOKEN "$HOME/.local/bin/q2" --version
