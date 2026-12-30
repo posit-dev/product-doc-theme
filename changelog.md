@@ -10,6 +10,8 @@
 * Restores the dark-mode color of variable and property names in code blocks. In v8.2.2, the light-mode color also applied in dark mode. #222
 * Replaces the placeholder alt text and adds a lettered steps example to the example site #211
 * Adds Bash, Python, and YAML code samples with variables to the example site #222
+* Adds a Quarto 2 version of the example site and a preview of it for each pull request
+* Documents `include-after-body` for the version toast in Quarto 2 sites
 
 # v8.2.2
 

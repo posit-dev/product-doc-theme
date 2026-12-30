@@ -51,4 +51,4 @@ runs:
         mkdir -p "$HOME/.local/bin"
         tar -xzf "$tmp/$archive" -C "$HOME/.local/bin" q2
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-        "$HOME/.local/bin/q2" --version
+        env -u GH_TOKEN "$HOME/.local/bin/q2" --version

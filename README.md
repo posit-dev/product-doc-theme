@@ -398,39 +398,49 @@ quarto preview
 
 ### Quarto 2 sample site
 
-The `example-q2` directory holds the same sample site for Quarto 2 (q2).
+The `example-q2` directory holds the same sample site for Quarto 2.
 Most of its files are symlinks to the `example` files or to the extension.
 Only two files are different:
 
 - `_quarto.yml` sets `quarto-required: "^2"`.
   It uses the Markdown-image footer format from [Quarto 2 sites](#quarto-2-sites), and it adds the [version toast](#version-toast) with `include-after-body`.
-- `index.qmd` uses ```` ```mermaid ```` code blocks, because q2 does not run `{mermaid}` cells.
+- `index.qmd` uses ```` ```mermaid ```` code blocks, because Quarto 2 does not run `{mermaid}` cells.
 
 If you change a page in `example` other than `index.qmd`, the change also applies to `example-q2`.
-Make sure that the page renders in both Quarto 1 and q2.
+Make sure that the page renders in both Quarto 1 and Quarto 2.
 If you change `example/_quarto.yml` or `example/index.qmd`, make the same change in the `example-q2` copy.
 
-To preview your changes with q2:
+If you add a page to `example`, also add a symlink to it in `example-q2`.
+Run this command from the root of the repository:
 
 ```bash
-cd example-q2
-q2 preview --static
+ln -s ../example/<page>.qmd example-q2/<page>.qmd
 ```
 
-Use the `--static` option.
-Without this option, `q2 preview` uses a different renderer.
-As a result, the preview can be different from the output of `q2 render`.
+To preview your changes with Quarto 2:
+
+1. Install `q2` from its [GitHub releases](https://github.com/quarto-dev/q2/releases).
+   The Render and PR Preview workflows use the version that `.github/actions/setup-q2/action.yml` sets.
+2. Start the preview with the `--static` option:
+
+    ```bash
+    cd example-q2
+    q2 preview --static
+    ```
+
+    Without this option, `q2 preview` uses a different renderer.
+    As a result, the preview can be different from the output of `q2 render`.
 
 The Render workflow renders both sample sites on each push.
 
 ### Pull request previews
 
-Every pull request renders both sample sites and publishes them to this repository's GitHub Pages site:
+For every pull request, the PR Preview workflow renders both sample sites and publishes them to the GitHub Pages site of this repository:
 
 - The Quarto 1 site (`example`) is at `/pr-preview/pr-<number>/`.
 - The Quarto 2 site (`example-q2`) is at `/pr-preview/pr-<number>/q2/`.
 
-While the pull request is open, two bot comments link to the previews, one comment for each site.
+While the pull request is open, two bot comments link to the previews, one for each site.
 When the pull request closes, the workflow removes both previews.
 
 Pages serves the `gh-pages` branch, which the [pr-preview action](https://github.com/rossjrw/pr-preview-action) writes to.
@@ -449,7 +459,7 @@ To release a new version of this theme:
        If you change `quarto-required`, use a lower limit only, for example `">=1.8.25"`.
        Do not use a range with an upper limit, such as `"^1.8"`. If Quarto 2 starts to check `quarto-required`, a range of this type excludes Quarto 2.
        Quarto 2 does not check `quarto-required` in `_extension.yml`, so the automatic theme updates do not stop a release that needs a later Quarto 2 version.
-       Test the release with Quarto 2 before you tag it.
+       Before you tag the release, use the [Quarto 2 sample site](#quarto-2-sample-site) to test the release with Quarto 2.
     2. Update [`changelog.md`](https://github.com/posit-dev/product-doc-theme/blob/main/changelog.md); make sure recent changes are announced.
     3. Update the release tag in the caller workflow example under [Automatic theme updates](#automatic-theme-updates).
 
