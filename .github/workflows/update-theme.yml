@@ -102,6 +102,7 @@ jobs:
     outputs:
       has-update: ${{ steps.bundle.outputs.has_update }}
       artifact: ${{ steps.bundle.outputs.artifact }}
+      theme-version: ${{ steps.plan.outputs.to }}
       pr-title: ${{ steps.pr-text.outputs.title }}
       pr-body: ${{ steps.pr-text.outputs.body }}
     steps:
@@ -647,6 +648,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ steps.check.outputs.commit }}
           TITLE: ${{ needs.update-theme.outputs.pr-title }}
+          TO: ${{ needs.update-theme.outputs.theme-version }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
@@ -692,6 +694,21 @@ jobs:
               order=$(gh api "repos/$repo/compare/$base_sha...$fork" --jq .status)
               if [[ "$order" == "ahead" ]]; then
                 echo "::error::$branch has an update for commit $fork of $base, which is newer than $base_sha, the commit of this run. The workflow did not push. If you need a new update, start a new run. Do not rerun this one."
+                exit 1
+              fi
+
+              # Find the latest release again, as in the Find theme update
+              # step. If a newer release came out after that step, the branch
+              # can already have it. This job runs one at a time, so a run
+              # that finds a newer release after this check pushes later.
+              latest=$(gh release list -R posit-dev/product-doc-theme --limit 100 \
+                  --exclude-drafts --exclude-pre-releases \
+                  --json tagName --jq '.[].tagName' \
+                | sed 's/^v//' \
+                | { grep -E "^${TO%%.*}\.[0-9]+\.[0-9]+$" || true; } \
+                | sort -V | tail -n 1)
+              if [[ "$latest" != "$TO" ]]; then
+                echo "::error::This run has theme $TO, but the latest release is now ${latest:-not found}. The workflow did not push, because $branch can already have a newer update. Start a new run. Do not rerun this one."
                 exit 1
               fi
             fi

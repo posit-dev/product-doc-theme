@@ -512,6 +512,7 @@ In these conditions, the workflow stops with an error and does not open a pull r
 - `render-check` is `true`, and the render of an updated project directory fails. The workflow log shows the cause.
 - The workflow runs on a tag, not on a branch, and `dry-run` is not `true`.
 - The update branch starts from a newer commit of your branch than the commit of this run. For example, someone ran an old workflow run again, or two runs overlapped. If you need a new update, start a new run.
+- This run would replace the update branch, but a later theme release in the same major version came out after this run looked for one. Start a new run. Do not run this one again.
 - The update commit changes a file other than the theme files and `_extensions/.gitattributes` in the directories of `project-dirs`.
 - `open-pr` is `true`, and GitHub Actions cannot open pull requests in the repository. The update branch stays. See [Open the pull request with a GitHub App](#open-the-pull-request-with-a-github-app).
 
