@@ -51,8 +51,8 @@ on:
         default: false
       dry-run:
         description: >-
-          If true, do all steps but do not open a pull request. The log shows
-          the files that the pull request would change.
+          If true, do all steps but do not push a branch or open a pull
+          request. The log shows the files that the pull request would change.
         required: false
         type: boolean
         default: false
@@ -468,7 +468,7 @@ jobs:
           set -euo pipefail
           set -f  # Do not expand globs in PATHS.
 
-          echo "Dry run: the workflow does not open a pull request."
+          echo "Dry run: the workflow does not push a branch or open a pull request."
           echo "Theme update to $TO (commit $SHA):"
           echo "$DIRS"
           echo
@@ -732,11 +732,10 @@ jobs:
             echo "updated=$updated"
           } >> "$GITHUB_OUTPUT"
 
-      # GITHUB_TOKEN pull requests do not start pull_request workflows, and
-      # this step does not close and reopen the pull request. To start the
-      # preview, the reviewer checks the diff (only the theme folder, plus
-      # _extensions/.gitattributes for q2), then closes and reopens the pull
-      # request. pull_request includes the reopened event by default.
+      # The pull_request workflow runs of a GITHUB_TOKEN pull request wait for
+      # approval. To start the preview, the reviewer checks the diff (only the
+      # theme folder, plus _extensions/.gitattributes for q2), then approves
+      # the runs on the pull request page.
       - name: Open or update pull request
         if: inputs.open-pr
         env:

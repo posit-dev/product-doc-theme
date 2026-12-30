@@ -1,7 +1,7 @@
 # Unreleased
 
 * Adds a default social card image (`website.image`). Sites that set `open-graph` or `twitter-card` use it on pages that have no image of their own. A site-level `website.image` replaces it. #220
-* Adds a reusable workflow that updates the theme in a Quarto 1 or Quarto 2 site to the latest release in its major version and opens a pull request. If `open-pr` is `false`, the workflow only pushes the update branch, so the site can open the pull request with its own GitHub App.
+* Adds a reusable workflow that updates the theme in Quarto 1 and Quarto 2 sites and opens a pull request. Sites can also use their own GitHub App. #215
 * Changes the **Preview feature** badge to Posit blue text with a 4px border radius, so that it meets WCAG AA contrast #211
 * Changes the lettered step circles (`ol.groovyAlpha`) to Posit blue, so that the white text meets WCAG AA contrast #211
 * Uses Posit colors and a 4px border radius for the page actions bar #211
