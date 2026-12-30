@@ -190,9 +190,9 @@ td code.sourceCode {
   background-color: $code-background !important;
 }
 
-/* Variables and properties. Quarto also loads the light theme in dark mode,
-   so the darker light-mode color in theme.scss applies here unless this rule
-   replaces it. This is the color of the Quarto dark highlight style.
+/* Variables and properties. Quarto also loads the light theme in dark mode.
+   Without this rule, the light-mode color in theme.scss applies here.
+   #00e0e0 is the variable color in the Quarto dark highlight style.
    Contrast: 11.5:1 on the code background. */
 code.sourceCode {
   // Quarto 1
