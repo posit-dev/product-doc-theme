@@ -345,7 +345,7 @@ On the default branch, the name of the update branch is `automated/update-theme`
 If `dry-run` is `true`, the workflow does not push a branch or open a pull request.
 
 If you run the workflow on a branch that is not the default branch, the workflow uses a different branch for the update.
-The name of this branch is `automated/update-theme-` followed by the name of your branch, with each `/` changed to `-`.
+The name of this branch is `automated/update-theme-` followed by the name of your branch.
 The pull request for this update has your branch as its base.
 As a result, a run on a test branch does not change the pull request for the default branch.
 
@@ -435,7 +435,8 @@ To set up the app and the workflow:
              set -euo pipefail
              repo="$GITHUB_REPOSITORY"
              # Find only pull requests from this repository, not from forks.
-             pr=$(gh api "repos/$repo/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&state=open" --jq '.[0].number // empty')
+             pr=$(gh api -X GET "repos/$repo/pulls" -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+               -f state=open --jq '.[0].number // empty')
              if [[ -z "$pr" ]]; then
                gh api "repos/$repo/pulls" -f title="$TITLE" -f body="$BODY" \
                  -f head="$BRANCH" -f base="$BASE" --jq '"Opened \(.html_url)"'

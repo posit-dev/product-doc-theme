@@ -602,7 +602,8 @@ jobs:
 
           allowed=()
           for dir in $PROJECT_DIRS; do
-            dir="${dir%/}"
+            # Git reports ./docs and docs/../docs as docs, so compare with that.
+            dir=$(realpath -ms --relative-to=. -- "$dir")
             if [[ "$dir" == "." ]]; then
               prefix=""
             else
@@ -637,7 +638,9 @@ jobs:
       #
       # The branch is automated/update-theme for the default branch. For
       # another branch, the name includes the branch, so a manual run from a
-      # branch does not change the pull request for the default branch.
+      # branch does not change the pull request for the default branch. Keep
+      # each / in the name: with another character, release/v8 and release-v8
+      # would share one update branch.
       - name: Push update branch
         id: push
         env:
@@ -660,8 +663,12 @@ jobs:
           if [[ "$base" == "$default" ]]; then
             branch="automated/update-theme"
           else
-            branch="automated/update-theme-${base//\//-}"
+            branch="automated/update-theme-$base"
           fi
+
+          # Encode the name for API URLs. Without this, a # in the name cuts off
+          # the URL, and the push can replace a different branch.
+          branch_url=$(jq -rn --arg b "$branch" '$b | @uri')
 
           base_sha=$(git rev-parse HEAD)
           tree=$(git rev-parse "$COMMIT^{tree}")
@@ -670,7 +677,7 @@ jobs:
           # do not push. Then the pull request does not change each week
           # until someone merges it.
           updated=true
-          if tip=$(gh api "repos/$repo/git/ref/heads/$branch" --jq .object.sha 2>/dev/null); then
+          if tip=$(gh api "repos/$repo/git/ref/heads/$branch_url" --jq .object.sha 2>/dev/null); then
             read -r tip_tree tip_parent < <(gh api "repos/$repo/git/commits/$tip" \
               --jq '"\(.tree.sha) \(.parents[0].sha)"')
             if [[ "$tip_tree" == "$tree" && "$tip_parent" == "$base_sha" ]]; then
@@ -717,7 +724,7 @@ jobs:
             # The workflow owns this branch, so it replaces the branch on each
             # update.
             if [[ -n "$tip" ]]; then
-              gh api -X PATCH "repos/$repo/git/refs/heads/$branch" -f sha="$new" -F force=true --silent
+              gh api -X PATCH "repos/$repo/git/refs/heads/$branch_url" -f sha="$new" -F force=true --silent
             else
               gh api "repos/$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$new" --silent
             fi
@@ -750,7 +757,8 @@ jobs:
 
           repo="$GITHUB_REPOSITORY"
           # Find only pull requests from this repository, not from forks.
-          pr=$(gh api "repos/$repo/pulls?head=$GITHUB_REPOSITORY_OWNER:$BRANCH&state=open" --jq '.[0].number // empty')
+          pr=$(gh api -X GET "repos/$repo/pulls" -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+            -f state=open --jq '.[0].number // empty')
           if [[ -z "$pr" ]]; then
             if ! gh api "repos/$repo/pulls" -f title="$TITLE" -f body="$BODY" \
               -f head="$BRANCH" -f base="$BASE" --jq '"Opened \(.html_url)"'; then
