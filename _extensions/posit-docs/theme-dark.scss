@@ -190,6 +190,25 @@ td code.sourceCode {
   background-color: $code-background !important;
 }
 
+/* Variables and properties. Quarto also loads the light theme in dark mode,
+   so the darker light-mode color in theme.scss applies here unless this rule
+   replaces it. This is the color of the Quarto dark highlight style.
+   Contrast: 11.5:1 on the code background. */
+code.sourceCode {
+  // Quarto 1
+  span.va,
+  // Quarto 2
+  .hl-variable,
+  .hl-variable-parameter,
+  .hl-variable-other,
+  .hl-variable-mutable,
+  .hl-variable-member,
+  .hl-property,
+  .hl-property-builtin {
+    color: #00e0e0;
+  }
+}
+
 /* Tables */
 table caption code {
   background-color: #6e768166;

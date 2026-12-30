@@ -7,6 +7,7 @@
 * Uses Posit colors and a 4px border radius for the page actions bar #211
 * Replaces the 600 font weight with 700, also for callout titles, and stops loading the 600 weight from Google Fonts #211
 * Removes the underline from the active navbar item in dark mode #211
+* Restores the dark-mode color of variable and property names in code blocks, which the light-mode color from v8.2.2 replaced
 * Replaces the placeholder alt text and adds a lettered steps example to the example site #211
 
 # v8.2.2
