@@ -37,6 +37,22 @@ cat("cats are cats\n")
 print("snakes are not cats")
 ```
 
+``` bash
+export PRODUCT_HOME="/opt/product"
+echo "Installed in ${PRODUCT_HOME}"
+```
+
+``` python
+class Cat:
+    def __init__(self, name):
+        self.name = name
+```
+
+``` yaml
+product:
+  name: example
+```
+
 ``` txt
 Checking Job Launcher configuration...
 Ensuring server-user is a Job Launcher admin...

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="generator" content="quarto-rust-2.0.52">
+<title>Installation – Posit Product Documentation Version 1.2.3</title>
+<link rel="stylesheet" href="site_libs/bootstrap/bootstrap-icons.css">
+<link rel="stylesheet" href="site_libs/quarto/quarto-theme-175fbae8d1b56e06.css" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="site_libs/quarto/quarto-theme-dark-14eb574dafe12fe0.css" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link rel="stylesheet" href="site_libs/quarto/quarto-theme-175fbae8d1b56e06.css" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<meta name="quarto:offset" content="./">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":true,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":"tree","type":"overlay"}</script>
+<script src="site_libs/anchor/anchor.min.js"></script>
+<script src="site_libs/quarto/bootstrap.bundle.min.js"></script>
+<script src="site_libs/quarto/clipboard.min.js"></script>
+<script src="site_libs/quarto/code-annotations.js"></script>
+<script src="site_libs/quarto/code-copy-init.js"></script>
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<script src="site_libs/quarto/tabsets.js"></script>
+<!-- Google Tag Manager -->
+<script type="text/javascript">
+    const sURL = window.location.href;
+    if (sURL.includes("docs.posit.co") || sURL.includes("netlify.app")) {
+      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start': new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-KHBDBW7');
+    }
+</script>
+<!-- End Google Tag Manager -->
+
+<!-- Display cookie icon in footer in docs.posit.co/netlify.app URLs; hide icon on other URLs -->
+<script type="text/javascript">
+window.onload = function () {
+    // target the <li> instead of the icon to allow screenreaders to properly
+    // calculate the size of the list when the icon is hidden
+    const prefCenter = document.querySelector("li:has(#open_preferences_center)");
+    if (prefCenter) { // Test for prefCenter ID presence
+        const sURL = window.location.href;
+        // Show the icon only if the URL contains "docs.posit.co" or "netlify.app"
+        if (sURL.includes("docs.posit.co") || sURL.includes("netlify.app")) {
+            prefCenter.style.display = "inline";
+            prefCenter.style.visibility = "visible";
+        } else {
+            // Hide the icon for all other URLs
+            prefCenter.style.display = "none";
+            prefCenter.style.visibility = "hidden";
+        }
+    }
+};
+</script>
+<!-- End display/hide cookie icon -->
+<style>
+/* Hide bars from older project copies; the theme bar replaces them */
+body .page-actions-bar {
+  display: none !important;
+}
+
+.posit-page-actions {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d0dbe5; /* Posit light blue 1 */
+  border-radius: 4px;
+  margin: 0.75rem 0 1rem 0;
+  width: fit-content;
+  overflow: hidden;
+}
+
+.posit-page-actions .posit-page-action-btn {
+  background: none;
+  border: none;
+  padding: 5px 12px;
+  font-size: 0.8rem;
+  color: #717171; /* Posit light gray 3. Contrast: 4.9:1 on white */
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s;
+  text-decoration: none;
+  line-height: 1.5;
+  font-family: inherit;
+}
+
+/* Posit off-white and Posit gray. Contrast: 9.5:1. The copy result colors
+   keep the default background, so they keep their contrast on hover. */
+.posit-page-actions .posit-page-action-btn:hover:not(.copied):not(.copy-failed) {
+  background-color: #f3f6f8;
+  color: #404041;
+}
+
+.posit-page-actions .posit-page-action-btn + .posit-page-action-btn {
+  border-left: 1px solid #d0dbe5;
+}
+
+.posit-page-actions .posit-page-action-btn i {
+  font-size: 0.85em;
+}
+
+/* Posit blue. Contrast: 5.2:1 on white. The brand uses green for
+   illustrations only, so the check mark icon shows the success state. */
+.posit-page-actions .posit-page-action-btn.copied {
+  color: #447099;
+}
+
+/* Posit error red. Contrast: 4.6:1 on white */
+.posit-page-actions .posit-page-action-btn.copy-failed {
+  color: #d44000;
+}
+
+/* Dark mode bar. Posit dark blue 2 border and muted text.
+   Text contrast: 8.2:1 on the page background */
+.quarto-dark .posit-page-actions,
+.quarto-dark .posit-page-actions .posit-page-action-btn + .posit-page-action-btn {
+  border-color: #22384c;
+}
+
+.quarto-dark .posit-page-actions .posit-page-action-btn {
+  color: #a1b7cb;
+}
+
+/* Dark mode hover. Posit dark blue 2 and Posit off-white.
+   Text contrast: 11.1:1 */
+.quarto-dark .posit-page-actions .posit-page-action-btn:hover:not(.copied):not(.copy-failed) {
+  background-color: #22384c;
+  color: #f3f6f8;
+}
+
+/* Dark mode feedback colors that meet WCAG AA (4.5:1). The copied state
+   uses Posit off-white (15.7:1), which is different from the default text.
+   Posit error red is 3.7:1 on the dark background, so the failed state
+   keeps a lighter red. */
+.quarto-dark .posit-page-actions .posit-page-action-btn.copied {
+  color: #f3f6f8;
+}
+
+.quarto-dark .posit-page-actions .posit-page-action-btn.copy-failed {
+  color: #ea868f;
+}
+
+@media (max-width: 576px) {
+  .posit-page-actions .posit-page-action-btn .btn-label {
+    display: none;
+  }
+  .posit-page-actions .posit-page-action-btn {
+    padding: 5px 10px;
+  }
+}
+</style>
+
+<script>
+(function () {
+// Run after all DOMContentLoaded handlers, including those of project copies
+document.addEventListener('DOMContentLoaded', function () {
+  setTimeout(addPageActions, 0);
+});
+
+function addPageActions() {
+  // Replace bars from older project copies. The "posit-" class prefix
+  // keeps their CSS off the theme bar.
+  document.querySelectorAll('.page-actions-bar').forEach(function (el) {
+    el.remove();
+  });
+  if (document.querySelector('.posit-page-actions')) return;
+
+  // Only on pages with a title block
+  var titleBlock = document.getElementById('title-block-header');
+  if (!titleBlock) return;
+
+  // Pages opt out with front matter: body-classes: no-llms-txt
+  var noLlms = document.body.classList.contains('no-llms-txt');
+  if (noLlms) return;
+
+  // URL of the Markdown copy of this page (Quarto llms-txt output). Quarto 1
+  // writes foo.llms.md beside foo.html; Quarto 2 writes foo.md.
+  var mdUrl = (function () {
+    var generator = document.querySelector('meta[name="generator"]');
+    var isQuarto1 = !!generator && /^quarto-1\./.test(generator.content);
+    var ext = isQuarto1 ? '.llms.md' : '.md';
+    var path = window.location.pathname;
+    if (path.endsWith('/')) return path + 'index' + ext;
+    if (path.endsWith('.html')) return path.replace(/\.html$/, ext);
+    // Extensionless URL: /foo served from foo.html
+    return path + ext;
+  })();
+
+  // --- Build the bar ---
+  var bar = document.createElement('div');
+  bar.className = 'posit-page-actions';
+
+  // --- Copy for LLM button ---
+  var copyBtn = document.createElement('button');
+  copyBtn.className = 'posit-page-action-btn';
+  copyBtn.type = 'button';
+  copyBtn.innerHTML = '<i class="bi bi-copy"></i> <span class="btn-label">Copy for LLM</span>';
+  copyBtn.title = 'Copy page content in a format optimized for LLMs';
+
+  copyBtn.addEventListener('click', function () {
+    var contentPromise = fetchMdContent().then(
+      function (text) {
+        return 'Source: ' + window.location.href + '\n\n' + text;
+      },
+      function () {
+        // No Markdown copy: use the rendered page text
+        return getFallbackContent();
+      }
+    );
+
+    copyToClipboard(contentPromise).then(showCopied, showCopyFailed);
+  });
+
+  bar.appendChild(copyBtn);
+
+  // --- View as Markdown button ---
+  var mdBtn = document.createElement('button');
+  mdBtn.className = 'posit-page-action-btn';
+  mdBtn.type = 'button';
+  mdBtn.innerHTML = '<i class="bi bi-markdown"></i> <span class="btn-label">View as Markdown</span>';
+  mdBtn.title = 'View the raw markdown source of this page';
+
+  mdBtn.addEventListener('click', function () {
+    window.open(mdUrl, '_blank');
+  });
+
+  bar.appendChild(mdBtn);
+
+  // --- Screen reader status ---
+  // Announces the copy result; button text changes are not reliably announced
+  var status = document.createElement('span');
+  status.className = 'visually-hidden';
+  status.setAttribute('role', 'status');
+  bar.appendChild(status);
+
+  // --- Insert bar after the title block header ---
+  titleBlock.parentNode.insertBefore(bar, titleBlock.nextSibling);
+
+  // --- Helper functions ---
+
+  function fetchMdContent() {
+    return fetch(mdUrl).then(function (r) {
+      if (!r.ok) throw new Error('not found');
+      return r.text();
+    });
+  }
+
+  // Start the write inside the click handler: Safari rejects writes that
+  // start after a fetch. ClipboardItem takes the content as a promise.
+  function copyToClipboard(contentPromise) {
+    var clipboard = navigator.clipboard;
+    if (!clipboard) return Promise.reject(new Error('Clipboard API unavailable'));
+
+    function writeTextFallback() {
+      return contentPromise.then(function (text) {
+        return clipboard.writeText(text);
+      });
+    }
+
+    if (typeof window.ClipboardItem !== 'function' || typeof clipboard.write !== 'function') {
+      return writeTextFallback();
+    }
+
+    try {
+      var item = new ClipboardItem({
+        'text/plain': contentPromise.then(function (text) {
+          return new Blob([text], { type: 'text/plain' });
+        })
+      });
+      // Rejects where ClipboardItem does not support promises
+      return clipboard.write([item]).catch(writeTextFallback);
+    } catch (e) {
+      return writeTextFallback();
+    }
+  }
+
+  function showCopied() {
+    flashCopyState('Copied!', 'bi bi-check-lg', 'copied');
+  }
+
+  function showCopyFailed() {
+    flashCopyState('Copy failed', 'bi bi-x-lg', 'copy-failed');
+  }
+
+  // Show the copy result on the button for 2 seconds
+  var copyStateTimer = null;
+  function flashCopyState(text, iconClass, stateClass) {
+    var label = copyBtn.querySelector('.btn-label');
+    var icon = copyBtn.querySelector('i');
+    clearTimeout(copyStateTimer);
+    copyBtn.classList.remove('copied', 'copy-failed');
+    label.textContent = text;
+    icon.className = iconClass;
+    copyBtn.classList.add(stateClass);
+    // Clear first, so a repeated message is announced again
+    status.textContent = '';
+    setTimeout(function () { status.textContent = text; }, 100);
+    copyStateTimer = setTimeout(function () {
+      label.textContent = 'Copy for LLM';
+      icon.className = 'bi bi-copy';
+      copyBtn.classList.remove(stateClass);
+      status.textContent = '';
+    }, 2000);
+  }
+
+  function getFallbackContent() {
+    var title = document.querySelector('h1.title');
+    var content = document.getElementById('quarto-document-content');
+    if (!content) return '';
+
+    // Read innerText from the live page: on a detached clone it loses line
+    // and cell breaks. Hide unwanted elements for this synchronous read only.
+    var hidden = [];
+    content.querySelectorAll(
+      'nav, .quarto-page-breadcrumbs, .posit-page-actions, .page-actions-bar, .quarto-title-meta, h1.title'
+    ).forEach(function (el) {
+      hidden.push([el, el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+      el.style.setProperty('display', 'none', 'important');
+    });
+
+    var text;
+    try {
+      text = content.innerText || content.textContent || '';
+    } finally {
+      hidden.forEach(function (entry) {
+        entry[0].style.setProperty('display', entry[1], entry[2]);
+      });
+    }
+    text = text.replace(/\n{3,}/g, '\n\n').trim();
+
+    var header = '';
+    if (title) header = '# ' + title.textContent.trim() + '\n\n';
+    header += 'Source: ' + window.location.href + '\n\n';
+
+    return header + text;
+  }
+}
+})();
+</script>
+<link rel="icon" href="_extensions/posit-docs/assets/images/favicon.svg" type="image/svg+xml">
+</head>
+<body class="nav-sidebar floating fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<script id="quarto-color-mode" data-author-prefers-dark="false" data-respect-user-color-scheme="false" data-toggle-label="Toggle dark mode">// Quarto color-mode runtime (light/dark theme toggle).
+//
+// Ported from Quarto 1's quarto-html-before-body.ejs (de-EJS'd:
+// configuration arrives via data attributes on this script's own tag
+// instead of template interpolation). Injected INLINE as the first
+// child of <body> so it runs synchronously before first paint — the
+// initial variant selection must happen before any content renders
+// (FOUC avoidance is the hard constraint; see
+// claude-notes/plans/2026-08-14-light-dark-theme-epic.md D5).
+//
+// Mechanism: all theme stylesheets are emitted rel="stylesheet" in
+// FOUC-safe order (light, dark, and for author-default-light a
+// trailing light copy). This script flips link.rel between
+// "stylesheet" and "disabled-stylesheet" and keeps body.quarto-light /
+// body.quarto-dark plus the root color-scheme in sync with the active
+// sheet's data-mode. "alternate" refers to the .quarto-color-alternate
+// (dark) sheets; the persisted sentinel value "alternate"/"default" in
+// localStorage["quarto-color-scheme"] matches Quarto 1's key and
+// values, so preferences carry over between Q1 and Q2 sites on the
+// same origin.
+//
+// Deliberate divergences from Q1 (documented in the plan):
+// - No Safari scrollbar-recolor hack: the compiled CSS declares
+//   :root{color-scheme:...} per variant (D1a), which is the standard
+//   fix the hack approximated.
+// - No giscus handling (Q2 has no comments support yet).
+// - The floating top-right fallback toggle (Q1's after-body script)
+//   is folded into this file's DOMContentLoaded handler.
+(function () {
+  const script = document.currentScript;
+  const authorPrefersDark = script.dataset.authorPrefersDark === "true";
+  const respectUserColorScheme =
+    script.dataset.respectUserColorScheme === "true";
+  // Localized `toggle-dark-mode` term, naming the floating fallback
+  // toggle (bd-kwgtllvn). Absent on hand-built pages → English.
+  const toggleLabel = script.dataset.toggleLabel || "Toggle dark mode";
+
+  const isFileUrl = () => window.location.protocol === "file:";
+
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+    // Belt-and-braces for UA-drawn chrome: the enabled stylesheet
+    // declares the same value, but setting it on the root applies it
+    // even in the instant before that sheet's rules take effect.
+    document.documentElement.style.colorScheme =
+      mode === "dark" ? "dark" : "light";
+  };
+
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector(
+      "link#quarto-bootstrap:not([rel=disabled-stylesheet])"
+    );
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  };
+
+  const disableStylesheet = (stylesheets) => {
+    for (let i = 0; i < stylesheets.length; i++) {
+      stylesheets[i].rel = "disabled-stylesheet";
+    }
+  };
+
+  const enableStylesheet = (stylesheets) => {
+    for (let i = 0; i < stylesheets.length; i++) {
+      // Guard against re-setting rel to its current value — some
+      // browsers re-fetch/re-apply on assignment, causing a flash.
+      if (stylesheets[i].rel !== "stylesheet") {
+        stylesheets[i].rel = "stylesheet";
+      }
+    }
+  };
+
+  // Suppress CSS transitions on elements that would otherwise animate
+  // during the swap (margin-sidebar links animate color).
+  const manageTransitions = (selector, allowTransitions) => {
+    const els = window.document.querySelectorAll(selector);
+    for (let i = 0; i < els.length; i++) {
+      els[i].style.transition = allowTransitions ? null : "none";
+    }
+  };
+
+  const setColorSchemeToggle = (alternate) => {
+    const toggles = window.document.querySelectorAll(
+      ".quarto-color-scheme-toggle"
+    );
+    for (let i = 0; i < toggles.length; i++) {
+      // Every toggle is a `role="switch"` (Q1 #14739, bd-kwgtllvn): its
+      // checked state is the dark (alternate) mode, so assistive tech
+      // announces the state, which the `.alternate` icon swap alone
+      // never reached.
+      toggles[i].setAttribute("aria-checked", alternate ? "true" : "false");
+      if (alternate) {
+        toggles[i].classList.add("alternate");
+      } else {
+        toggles[i].classList.remove("alternate");
+      }
+    }
+  };
+
+  const toggleColorMode = (alternate) => {
+    // The trailing default copies (.quarto-color-scheme-extra) are
+    // deliberately NOT matched by either selector: once this runtime
+    // owns the swap they stay disabled.
+    const primaryStylesheets = document.querySelectorAll(
+      "link.quarto-color-scheme:not(.quarto-color-alternate)"
+    );
+    const alternateStylesheets = document.querySelectorAll(
+      "link.quarto-color-scheme.quarto-color-alternate"
+    );
+    manageTransitions("#quarto-margin-sidebar .nav-link", false);
+    if (alternate) {
+      // Note: dark is layered on top of light — the primary sheets are
+      // not disabled, the dark CSS only needs to override.
+      enableStylesheet(alternateStylesheets);
+      for (const sheetNode of alternateStylesheets) {
+        if (sheetNode.id === "quarto-bootstrap") {
+          toggleBodyColorMode(sheetNode);
+        }
+      }
+    } else {
+      disableStylesheet(alternateStylesheets);
+      enableStylesheet(primaryStylesheets);
+      toggleBodyColorPrimary();
+    }
+    manageTransitions("#quarto-margin-sidebar .nav-link", true);
+    setColorSchemeToggle(alternate);
+  };
+
+  // file:// URLs have no reliable localStorage — fall back to a
+  // page-lifetime variable (Q1 behavior).
+  let localAlternateSentinel;
+
+  const setStyleSentinel = (alternate) => {
+    const value = alternate ? "alternate" : "default";
+    if (!isFileUrl()) {
+      window.localStorage.setItem("quarto-color-scheme", value);
+    } else {
+      localAlternateSentinel = value;
+    }
+  };
+
+  const getColorSchemeSentinel = () => {
+    if (!isFileUrl()) {
+      const storageValue = window.localStorage.getItem("quarto-color-scheme");
+      return storageValue != null ? storageValue : localAlternateSentinel;
+    }
+    return localAlternateSentinel;
+  };
+
+  const hasAlternateSentinel = () => getColorSchemeSentinel() === "alternate";
+
+  // The effective initial darkness: the author's choice, overridden by
+  // the OS preference when respect-user-color-scheme is on.
+  let darkModeDefault = authorPrefersDark;
+  let queryPrefersDark = null;
+  if (respectUserColorScheme && window.matchMedia) {
+    queryPrefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+    darkModeDefault = queryPrefersDark.matches;
+  }
+
+  // Author default light → the trailing default copies exist purely
+  // for pre-JS paint; hand control to the swapper.
+  if (!authorPrefersDark) {
+    disableStylesheet(
+      document.querySelectorAll("link.quarto-color-scheme-extra")
+    );
+  }
+
+  // "alternate" means the dark (.quarto-color-alternate) sheets are
+  // active. No stored preference → start from the effective default.
+  localAlternateSentinel = darkModeDefault ? "alternate" : "default";
+
+  window.quartoToggleColorScheme = () => {
+    const toAlternate = !hasAlternateSentinel();
+    toggleColorMode(toAlternate);
+    setStyleSentinel(toAlternate);
+    // Nudge anything that re-layouts on theme change (plots, OJS).
+    window.dispatchEvent(new Event("resize"));
+  };
+
+  if (queryPrefersDark) {
+    queryPrefersDark.addEventListener("change", (e) => {
+      // An explicit user choice (persisted sentinel) always wins over
+      // the OS preference.
+      if (
+        !isFileUrl() &&
+        window.localStorage.getItem("quarto-color-scheme") !== null
+      ) {
+        return;
+      }
+      toggleColorMode(e.matches);
+      localAlternateSentinel = e.matches ? "alternate" : "default";
+    });
+  }
+
+  // Apply the initial state synchronously, before first paint.
+  toggleColorMode(hasAlternateSentinel());
+
+  // Documents without a navbar/sidebar toggle get a floating one
+  // (Q1's after-body fallback, as of quarto-cli #14739 / bd-kwgtllvn).
+  window.document.addEventListener("DOMContentLoaded", () => {
+    if (!window.document.querySelector(".quarto-color-scheme-toggle")) {
+      const toggle = window.document.createElement("button");
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.className = "top-right quarto-color-scheme-toggle";
+      toggle.setAttribute("aria-label", toggleLabel);
+      toggle.setAttribute(
+        "onclick",
+        "window.quartoToggleColorScheme(); return false;"
+      );
+      const icon = window.document.createElement("i");
+      icon.className = "bi";
+      toggle.appendChild(icon);
+
+      // Put the toggle in a landmark of its own, so that landmark
+      // navigation can reach it.
+      //
+      // The container is always a fresh direct child of body: the
+      // toggle is positioned against the page, and any ancestor that
+      // establishes a containing block (a positioned element or grid,
+      // or a transform/filter/will-change/contain) would silently
+      // capture it.
+      //
+      // ARIA allows at most one banner per document (axe flags a
+      // duplicate even when labelled), so use a header only when the
+      // page has no banner yet, and a named region otherwise. A header
+      // is a banner wherever it sits unless it is inside sectioning
+      // content — so this can't just look at body's children (a custom
+      // layout wraps the title-block header in a plain div). An explicit
+      // role="banner" always counts.
+      const sectioning =
+        'article, aside, main, nav, section, [role="article"], ' +
+        '[role="complementary"], [role="main"], [role="navigation"], ' +
+        '[role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(
+        (el) => el.hasAttribute("role") || el.closest(sectioning) === null
+      );
+      const container = window.document.createElement(
+        hasBanner ? "div" : "header"
+      );
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", toggleLabel);
+      }
+      container.className = "quarto-color-scheme-toggle-container";
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel());
+  });
+})();
+</script>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a href="./" class="navbar-brand navbar-brand-logo"><img src="_extensions/posit-docs/assets/images/posit-icon-fullcolor.svg" alt="Posit Documentation" class="navbar-logo"></a><a class="navbar-brand" href="./"><span class="navbar-title">Posit Product Documentation <small>Version 1.2.3</small></span></a></div>
+    <div id="quarto-search" class="" title="Search"></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <ul class="navbar-nav me-auto">
+    <li class="nav-item"><a href="index.html" class="nav-link"><span class="menu-text">Home</span></a></li>
+    <li class="nav-item"><a href="admin.html" class="nav-link active" aria-current="page"><span class="menu-text">Admin Guide</span></a></li>
+    <li class="nav-item"><a href="user.html" class="nav-link"><span class="menu-text">User Guide</span></a></li>
+    <li class="nav-item"><a href="grid.html" class="nav-link"><span class="menu-text">Grid</span></a></li>
+      </ul>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item dropdown">
+      <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><span class="menu-text">Help</span></a>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a href="https://docs.posit.co" class="dropdown-item"><span class="dropdown-text">Return to Posit Docs</span></a></li>
+        <li><a href="https://support.posit.co/hc/en-us/requests/new" class="dropdown-item"><span class="dropdown-text">Posit Support</span></a></li>
+      </ul>
+    </li>
+      </ul>
+      <div class="quarto-navbar-tools">
+        <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+      </div>
+    </div>
+  </div>
+</nav>
+<nav class="quarto-secondary-nav" aria-label="Toolbar">
+  <div class="container-fluid d-flex">
+    <button type="button" class="quarto-btn-toggle btn" role="button" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation">
+      <i class="bi bi-layout-text-sidebar-reverse"></i>
+    </button>
+    <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="install.html">Subsection</a></li><li class="breadcrumb-item"><a href="install.html">Installing to Managed Service Providers</a></li></ol></nav>
+    <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }"></a>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation sidebar-floating overflow-auto" aria-label="Section">
+  <div class="sidebar-menu-container">
+    <ul class="list-unstyled mt-1">
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="admin.html" class="sidebar-item-text sidebar-link"><span class="menu-text">Product Admin Guide</span></a>
+        </div>
+      </li>
+      <li class="sidebar-item sidebar-item-section">
+        <div class="sidebar-item-container">
+          <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true"><span class="menu-text" id="quarto-sidebar-section-1-label">Subsection</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Installing to Managed Service Providers</span></a>
+        </div>
+      </li>
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Installation</span></a>
+        </div>
+      </li>
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Duplicate</span></a>
+        </div>
+      </li>
+        </ul>
+      </li>
+      <li class="sidebar-item sidebar-item-section">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text" id="quarto-sidebar-section-2-label">Section With Its Own Page</span></a>
+          <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true" aria-label="Toggle section: Section With Its Own Page">
+            <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+          </button>
+        </div>
+        <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Installation</span></a>
+        </div>
+      </li>
+        </ul>
+      </li>
+      <li class="sidebar-item sidebar-item-section">
+        <div class="sidebar-item-container">
+          <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true"><span class="menu-text" id="quarto-sidebar-section-3-label">Section Without a Page and a Label Long Enough to Wrap</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Installation</span></a>
+        </div>
+      </li>
+        </ul>
+      </li>
+      <li class="sidebar-item sidebar-item-section">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text" id="quarto-sidebar-section-4-label">Section With Its Own Page and a Label Long Enough to Wrap</span></a>
+          <button type="button" class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true" aria-label="Toggle section: Section With Its Own Page and a Label Long Enough to Wrap">
+            <i class="bi bi-chevron-right ms-2" aria-hidden="true"></i>
+          </button>
+        </div>
+        <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">
+      <li class="sidebar-item">
+        <div class="sidebar-item-container">
+          <a href="install.html" class="sidebar-item-text sidebar-link active"><span class="menu-text">Installation</span></a>
+        </div>
+      </li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="install.html">Subsection</a></li><li class="breadcrumb-item"><a href="install.html">Installing to Managed Service Providers</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title">Installation</h1>
+</div>
+<div class="quarto-title-meta">
+</div>
+
+</header>
+
+
+<p>This is a stub page modeling a sub-page within the admin guide.</p>
+
+</main>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+    <a href="admin.html" class="pagination-link" aria-label="Product Admin Guide">
+      <i class="bi bi-arrow-left-short"></i>
+      <span class="nav-page-text">Product Admin Guide</span>
+    </a>
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
+</div>
+<div class="toast-container position-fixed p-3" style="z-index: 1100; top: 60px; right: 100px;">
+    <div id="version-toast" class="toast" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="10000">
+      <div class="toast-header">
+        <strong class="me-auto">Documentation Version</strong>
+        <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+      <div class="toast-body">
+        You are viewing version <strong>1.2.3</strong>.
+        <a href="https://docs.posit.co/previous-versions/connect.html" class="ms-1">View other versions</a>.
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    const currentVersion = "1.2.3";
+    const storedVersion = sessionStorage.getItem("docVersionToast");
+  
+    if (storedVersion !== currentVersion) {
+      sessionStorage.setItem("docVersionToast", currentVersion);
+  
+      window.addEventListener("DOMContentLoaded", () => {
+        const toastEl = document.getElementById("version-toast");
+        if (toastEl) {
+          const toast = new bootstrap.Toast(toastEl);
+          toast.show();
+        }
+      });
+    }
+  </script>
+  
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left">
+      <ul class="footer-items list-unstyled">
+        <li class="nav-item"><a href="https://posit.co" class="nav-link"><img src="_extensions/posit-docs/assets/images/posit-logos-2024_horiz-full-color.svg" alt="Posit" class="light-content posit-footer-logo" width="65px"><img src="_extensions/posit-docs/assets/images/posit-logo-fullcolor-TM.svg" alt="Posit" class="dark-content posit-footer-logo" width="65px"></a></li>
+        <li class="nav-item">Copyright © 2000-2025 Posit Software, PBC. All Rights Reserved.</li>
+      </ul>
+    </div>
+    <div class="nav-footer-center">Posit PRODUCT 1.2.3</div>
+    <div class="nav-footer-right">
+      <ul class="footer-items list-unstyled">
+        <li class="nav-item"><a href="#" id="open_preferences_center" title="Update cookie preferences"><img src="_extensions/posit-docs/assets/images/cookie.svg" alt="Cookie Preferences" class="light-content" style="width: 1em; height: 1em;"><img src="_extensions/posit-docs/assets/images/cookie-copy.svg" alt="Cookie Preferences" class="dark-content" style="width: 1em; height: 1em;"></a></li>
+        <li class="nav-item"><a href="https://support.posit.co/hc/en-us/requests/new" class="nav-link" aria-label="Link to Posit Support">Support</a></li>
+        <li class="nav-item"><a href="https://docs.posit.co" class="nav-link" aria-label="Link to Posit Docs">Posit Docs</a></li>
+      </ul>
+    </div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
