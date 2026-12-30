@@ -23,3 +23,22 @@ jobs:
         uses: wjdp/htmltest-action@master
         with:
           config: .htmltest.yml
+
+  # Confirms that the Quarto 2 (q2) version of the example site renders.
+  render-q2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Quarto 2
+        uses: ./.github/actions/setup-q2
+
+      - name: Render site
+        run: .github/scripts/q2-render.sh example-q2
+
+      - name: Run htmltest
+        uses: wjdp/htmltest-action@master
+        with:
+          config: .htmltest.yml
+          path: example-q2/_site

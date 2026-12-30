@@ -7,7 +7,11 @@
 * Uses Posit colors and a 4px border radius for the page actions bar #211
 * Replaces the 600 font weight with 700, also for callout titles, and stops loading the 600 weight from Google Fonts #211
 * Removes the underline from the active navbar item in dark mode #211
+* Restores the dark-mode color of variable and property names in code blocks. In v8.2.2, the light-mode color also applied in dark mode. #222
 * Replaces the placeholder alt text and adds a lettered steps example to the example site #211
+* Adds Bash, Python, and YAML code samples with variables to the example site #222
+* Adds a Quarto 2 version of the example site and a preview of it for each pull request #223
+* Documents `include-after-body` for the version toast in Quarto 2 sites #223
 
 # v8.2.2
 
