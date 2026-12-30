@@ -682,6 +682,18 @@ jobs:
               --jq '"\(.tree.sha) \(.parents[0].sha)"')
             if [[ "$tip_tree" == "$tree" && "$tip_parent" == "$base_sha" ]]; then
               updated=false
+            else
+              # Runs can overlap, and a rerun uses its first commit. Stop if
+              # the update branch starts from a newer commit than this run, so
+              # an older run does not replace a newer update. Compare from the
+              # fork point, not the tip: people can add commits to the branch.
+              base_url=$(jq -rn --arg b "$base" '$b | @uri')
+              fork=$(gh api "repos/$repo/compare/$base_url...$tip" --jq .merge_base_commit.sha)
+              order=$(gh api "repos/$repo/compare/$base_sha...$fork" --jq .status)
+              if [[ "$order" == "ahead" ]]; then
+                echo "::error::$branch has an update for commit $fork of $base, which is newer than $base_sha, the commit of this run. The workflow did not push. If you need a new update, start a new run. Do not rerun this one."
+                exit 1
+              fi
             fi
           else
             tip=""
